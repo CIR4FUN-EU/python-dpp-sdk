@@ -23,7 +23,9 @@ def test_complete_repository_and_registry_live_contract_matrix() -> None:
     assert tuple(result.scenario_id for result in registry.results) == tuple(
         f"REG-{index:02d}" for index in range(1, 5)
     )
-    assert all(result.status is ScenarioStatus.PASSED for result in repository.results)
+    assert tuple(result.status for result in repository.results) == (
+        (ScenarioStatus.PASSED,) * 11 + (ScenarioStatus.EXPECTED_ERROR,) * 4
+    )
     assert all(result.status is ScenarioStatus.PASSED for result in registry.results)
     assert repository.cleanup_warnings == ()
     assert registry.cleanup_warnings == ()

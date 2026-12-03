@@ -113,6 +113,7 @@ def test_root_sdist_excludes_fake_environment_from_copied_checkout(tmp_path: Pat
                 ".venv",
                 "*-venv",
                 "__pycache__",
+                ".pytest-qa-*",
                 ".pytest_cache",
                 ".mypy_cache",
                 ".ruff_cache",

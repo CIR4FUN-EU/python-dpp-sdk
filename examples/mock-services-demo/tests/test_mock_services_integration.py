@@ -17,8 +17,17 @@ def test_repository_scenarios_against_published_mock_image(
 
     run = run_repository_scenarios(load_config(), DemoIdentity.from_run_id(uuid4()))
 
-    failures = [result for result in run.results if result.status is not ScenarioStatus.PASSED]
-    assert failures == [], failures
+    expected_errors = {"REP-12", "REP-13", "REP-14", "REP-15"}
+    assert {result.scenario_id for result in run.results} == {
+        f"REP-{index:02d}" for index in range(1, 16)
+    }
+    for result in run.results:
+        expected = (
+            ScenarioStatus.EXPECTED_ERROR
+            if result.scenario_id in expected_errors
+            else ScenarioStatus.PASSED
+        )
+        assert result.status is expected, result
     assert run.cleanup_warnings == ()
 
 

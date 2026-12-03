@@ -68,6 +68,13 @@ service version, set `$envFile` (PowerShell) or `env_file` (Bash) to one of the 
 A missing profile file is reported as an error; nothing else is used silently in its place.
 Keeping a profile in the repository does not guarantee that its images are publicly pullable.
 
+For a locally built pair, follow `deploy/README.md` in the matching
+[Java SDK checkout](https://github.com/CIR4FUN-EU/java-dpp-sdk). Set `DPP_REPO_IMAGE` and
+`DPP_REGISTRY_IMAGE` in the Python demo environment file to the exact local image names,
+including tags. Start the Python Compose stack with `up -d --wait --pull never` once all
+images, including PostgreSQL 16, are present locally. Use the Java secure stack for the
+[required-mode journey](README.md#optional-required-mode-security-journey).
+
 ## Optional PowerShell lifecycle helper
 
 `manage-mock-services.ps1` checks the configuration, pulls missing images, waits until the

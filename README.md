@@ -6,8 +6,8 @@
 - turn it into JSON and back,
 - save it in a DPP **repository** and register it in a DPP **registry**.
 
-The clients work with any repository or registry that implements the EN 18222 API. For local
-testing, you can start example Java services with one command (see below).
+The clients support selected EN 18222 operations. For local testing, the workflow below uses
+the published Java reference services in demo-open mode.
 
 ## Install
 
@@ -17,12 +17,14 @@ You need Python 3.11 or newer.
 pip install dpp-sdk
 ```
 
+This installs the published package. For checkout-only changes, see the [development setup](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/CONTRIBUTING.md#set-up-the-development-environment).
+
 ## Create, save, and register a passport
 
 ### 1. Start a repository and a registry
 
-Skip this step if you already have EN 18222 services. Otherwise, start the example Java services
-locally. This needs [Docker](https://docs.docker.com/get-started/get-docker/) (on Windows and macOS:
+Skip this step if your services support the workflow’s routes, JSON envelopes, and authentication
+requirements. Otherwise, start the example Java services locally. This needs [Docker](https://docs.docker.com/get-started/get-docker/) (on Windows and macOS:
 Docker Desktop, started).
 
 Download the service definition into an empty folder and start it:
@@ -62,7 +64,7 @@ from dpp_sdk.clients import (
 )
 from dpp_sdk.dpp4fun import ChairCharacteristics, Dpp4Fun, Nameplate
 
-# Replace these with your own services. Any EN 18222 repository/registry works.
+# Replace these URLs if you use compatible services.
 REPO_URL = "http://localhost:8080"
 REGISTRY_URL = "http://localhost:8081"
 
@@ -180,10 +182,10 @@ What you can do with it:
 - **Create and edit** passports with typed fields. Edits return a new copy (`with_field()`).
 - **Use units safely:** `Dpp4FunQuantity` pairs a number with a `LengthUnit`, `MassUnit`, or
   `VolumeUnit`. Values with the wrong kind of unit are rejected.
-- **Validate** against the D4.1 rules with `validate_dpp4fun()`. You get a list of issues, each
+- **Validate** against the supported D4.1 profile rules with `validate_dpp4fun()`. You get a list of issues, each
   with the path of the field it concerns.
 - **Convert** to and from FULL and COMPRESSED JSON with `Dpp4FunJsonCodec`. The built-in profile
-  describes all 488 fields, so COMPRESSED JSON can be expanded again.
+  describes 488 fields and supplies known metadata when expanding COMPRESSED JSON.
 - **Keep extra data:** fields that are not part of the profile are kept, not dropped.
 
 Field names are the camelCase IDs used in JSON (`manufacturerName=`, not `manufacturer_name=`).
@@ -258,7 +260,9 @@ certification, or legal compliance.
 
 Not included:
 
-- No authentication, retries, caching, or automatic pagination (you pass `cursor` yourself).
+- No built-in token acquisition, retries, caching, or automatic pagination (you pass `cursor`
+  yourself). See the [HTTP clients guide](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/docs/clients-guide.md) for passing
+  tokens with HTTPX and for how responses are buffered.
 - No complete JSON Merge Patch (RFC 7396) or JSONPath (RFC 9535) implementation. The client sends
   your update as-is, and the service decides how to apply it.
 - No registry delete or read-back, no backup-operator support, and no lifecycle-event history.

@@ -67,7 +67,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length)
         if path == "/v1/dpps":
             self.server.dpp = json.loads(raw)
-            self.server.dpp_id = self.server.dpp["dpp_header"]["digitalProductPassportId"]
+            self.server.dpp_id = self.server.dpp["digitalProductPassportId"]
             self._send_json(
                 {
                     "statusCode": "SuccessCreated",

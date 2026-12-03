@@ -47,6 +47,8 @@ def normalize_base_url(base_url: str) -> str:
     if (
         parsed.scheme.lower() not in {"http", "https"}
         or host is None
+        or parsed.username is not None
+        or parsed.password is not None
         or (port is not None and not 0 <= port <= 65535)
         or "?" in trimmed
         or "#" in trimmed

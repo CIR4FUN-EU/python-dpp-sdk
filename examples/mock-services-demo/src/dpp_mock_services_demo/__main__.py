@@ -44,6 +44,7 @@ from .reporting import (
 )
 from .repository_scenarios import run_repository_scenarios
 from .sdk_scenarios import run_sdk_scenarios
+from .security_demo import SecurityDemoConfig, SecurityDemoError, run_security_demo
 
 _CONTRACT_BASELINE = "62fe00932e184744ca3de15c47491326881e4c7a"
 _SDK_DEMONSTRATION_RUN_ID = UUID("12345678-1234-5678-9234-567812345678")
@@ -82,8 +83,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "mode",
-        choices=("sdk", "demo", "full", "verify", "integration", "services", "all"),
-        metavar="{sdk,demo}",
+        choices=("sdk", "demo", "full", "verify", "integration", "services", "all", "security"),
+        metavar="{sdk,demo,full,verify,integration,services,all,security}",
         help=(
             "sdk=representative offline SDK use; demo=curated connected SDK use. "
             "Legacy compatibility commands remain supported; see ADVANCED_OPERATIONS.md."
@@ -472,6 +473,21 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.mode == "security":
+        if args.report_file is not None:
+            print("security mode does not write reports", file=sys.stderr)
+            return 2
+        try:
+            result = run_security_demo(SecurityDemoConfig.from_environment(args.env_file))
+        except SecurityDemoError as exc:
+            print(f"security demo failed: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps({"outcome": "PASS", "steps": result.steps}, sort_keys=True))
+        else:
+            print("Security demo passed: " + ", ".join(result.steps))
+            print("Reset disposable demo data with the Java secure-demo Compose volume teardown.")
+        return 0 if result.passed else 1
     resolution = resolve_mode(args.mode)
     try:
         if resolution.profile in {"demo", "integration"}:

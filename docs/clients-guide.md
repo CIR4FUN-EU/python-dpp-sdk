@@ -7,6 +7,8 @@ convert passport models; your application does that (for example with `Dpp4FunJs
 Create a client with the service's base URL. Optionally pass your own `httpx.Client` with
 `client=`.
 
+This create, read and delete example uses a demo-open repository.
+
 ```python
 from dpp_sdk.clients import DppRepoClient, DppRepresentation
 
@@ -49,10 +51,35 @@ with DppRepoClient("https://repo.example.com") as repo:
 
 Both clients are synchronous. Use them in a `with` block or call `close()`. This closes only a
 client the SDK created itself; an `httpx.Client` you passed with `client=` remains caller owned,
-so close it yourself. Default timeouts: 15 seconds per request, 5 seconds to connect. The base URL
-must be an absolute `http://` or `https://` URL with a host and no query or fragment.
+so close it yourself. For SDK-created clients, HTTPX uses 5 seconds to connect and 15 seconds
+for each read, write, and pool wait. These phase timeouts do not set a total request deadline.
+The base URL must be an absolute `http://` or `https://` URL with a host and no query or fragment.
 Requests send `Accept: application/json`, and `Content-Type: application/json` when they have a
 body.
+Do not put credentials in the base URL; configure authentication explicitly on the caller-owned
+`httpx.Client` instead.
+
+### Repository credentials
+
+For the Java repository in `required` mode, supply an authenticated `httpx.Client`.
+The caller obtains and refreshes tokens and owns the HTTPX client. Use a separate
+unauthenticated HTTPX request for `GET /demo/views/dpps/{dppId}`, the Java repository's
+public disclosure endpoint.
+
+```python
+import os
+
+import httpx
+
+from dpp_sdk.clients import DppRepoClient, DppRepresentation
+
+with httpx.Client(headers={"Authorization": f"Bearer {os.environ['DPP_ACCESS_TOKEN']}"}) as http:
+    with DppRepoClient("https://repo.example.com", client=http) as repo:
+        result = repo.read_dpp_by_id("urn:example:dpp:1", DppRepresentation.FULL)
+```
+
+The repository decides which operations to allow. For example, the Java repository's required
+mode requires explicit grants for whole-passport PATCH and DELETE.
 
 ## Public operations
 
@@ -79,7 +106,8 @@ a typed passport; see [Representation and wire behavior](#representation-and-wir
 
 ## Envelopes and errors
 
-Every response has the JSON keys `statusCode`, `payload`, and `message`. In Python:
+A JSON response envelope uses `statusCode`, with optional `payload` and `message` fields.
+The expected shape depends on the operation. In Python:
 
 - `status_code`: a `DppStatusCode`, or `None`.
 - `payload`: any JSON value. It may be missing where the API allows it. Create and registration
@@ -91,7 +119,7 @@ Every response has the JSON keys `statusCode`, `payload`, and `message`. In Pyth
 | HTTP response | Client behavior |
 | --- | --- |
 | 2xx with `Success`, `SuccessCreated`, or `SuccessAccepted` | Return the mapped operation response. |
-| Repository 204 | Return `SuccessNoContent` without a payload. |
+| Bodyless Repository HTTP 204 | The transport maps it to `SuccessNoContent` without parsing JSON. `delete_dpp_by_id()` returns a `DeleteDppResponse` with that status and no payload. Operations that require a payload still enforce that requirement. |
 | 2xx with an API error `statusCode` | Raise `DppApiClientError`. |
 | Non-2xx with a usable API error envelope | Raise `DppApiClientError` with HTTP status and messages. |
 | Non-2xx without a usable API error envelope | Raise `DppHttpClientError` with HTTP status and raw body. |
@@ -165,7 +193,8 @@ so run it against a disposable service.
 
 ## Known limitations
 
-- No authentication, retries, automatic pagination, or async client.
+- The transport buffers complete responses in memory. The SDK sets no maximum response size.
+- No built-in token acquisition, retries, automatic pagination, or async client.
 - No registry read-back or delete.
 - No JSON Merge Patch or JSONPath implementation; PATCH semantics belong to the service.
 - No validation: validate passports with the model validators before sending them.

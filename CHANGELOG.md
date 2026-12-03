@@ -6,6 +6,9 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
 
 ## [Unreleased]
 
+- Repository and Registry clients reject credentials in base URLs. Configure authentication on a caller-owned `httpx.Client`.
+- The optional mock-services demo adds a `security` command for the matching local Java required-mode checkout.
+
 ## [0.5.0] - 2026-10-30
 
 ### Added

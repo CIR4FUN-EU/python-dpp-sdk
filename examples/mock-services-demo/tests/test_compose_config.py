@@ -42,8 +42,10 @@ def test_compose_matches_mock_postgres_topology_with_public_api_images() -> None
     assert "dpp-registry-db-data:" in text
     assert "${DPP_REPO_IMAGE:-ghcr.io/cir4fun-eu/dpp-repo-api:" in text
     assert "${DPP_REGISTRY_IMAGE:-ghcr.io/cir4fun-eu/dpp-registry-api:" in text
-    assert '"${MOCK_REPO_PORT:-8080}:${MOCK_REPO_PORT:-8080}"' in text
-    assert '"${MOCK_REGISTRY_PORT:-8081}:${MOCK_REGISTRY_PORT:-8081}"' in text
+    assert '"127.0.0.1:${MOCK_REPO_PORT:-8080}:${MOCK_REPO_PORT:-8080}"' in text
+    assert '"127.0.0.1:${MOCK_REGISTRY_PORT:-8081}:${MOCK_REGISTRY_PORT:-8081}"' in text
+    assert '"127.0.0.1:${MOCK_REPO_POSTGRES_PORT:-5433}:5432"' in text
+    assert '"127.0.0.1:${MOCK_REGISTRY_POSTGRES_PORT:-5434}:5432"' in text
     assert "DPP_REPO_BACKEND: postgres" in text
     assert "DPP_REGISTRY_BACKEND: postgres" in text
     assert (
@@ -59,6 +61,15 @@ def test_compose_matches_mock_postgres_topology_with_public_api_images() -> None
     assert "DEMO_REPO_VERIFICATION_BASE_URL: http://dpp-repo-api:${MOCK_REPO_PORT:-8080}" in text
     assert "build:" not in text
     assert "container-registry.gitlab" not in text
+
+
+def test_compose_selects_local_open_mode_for_required_default_images() -> None:
+    text = (PROJECT_ROOT / "compose.yaml").read_text(encoding="utf-8")
+    repository = text.split("\n  dpp-repo-api:\n", 1)[1].split("\n  dpp-registry-api:\n", 1)[0]
+
+    assert "SPRING_PROFILES_ACTIVE: demo-open" in repository
+    assert "DPP_REPO_SECURITY_MODE: demo-open" in repository
+    assert "DPP_REPO_BIND_ADDRESS: 0.0.0.0" in repository
 
 
 def test_pinned_profile_uses_approved_tag_plus_digest_references() -> None:

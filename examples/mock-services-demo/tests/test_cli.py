@@ -24,7 +24,16 @@ _REAL_INSTALLED_SDK_RESULT = cli._installed_sdk_result
 def test_parser_exposes_canonical_modes_and_legacy_aliases() -> None:
     choices = cli._parser()._actions[1].choices
 
-    assert set(choices) == {"sdk", "demo", "full", "verify", "integration", "services", "all"}
+    assert set(choices) == {
+        "sdk",
+        "demo",
+        "full",
+        "verify",
+        "integration",
+        "services",
+        "all",
+        "security",
+    }
 
 
 @pytest.mark.parametrize(

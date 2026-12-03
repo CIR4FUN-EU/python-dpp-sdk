@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: ${MOCK_REPO_POSTGRES_USER:-dpp_repo}
       POSTGRES_PASSWORD: ${MOCK_REPO_POSTGRES_PASSWORD:-dpp_repo}
     ports:
-      - "${MOCK_REPO_POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${MOCK_REPO_POSTGRES_PORT:-5433}:5432"
     volumes:
       - dpp-repo-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,7 @@ services:
       POSTGRES_USER: ${MOCK_REGISTRY_POSTGRES_USER:-dpp_registry}
       POSTGRES_PASSWORD: ${MOCK_REGISTRY_POSTGRES_PASSWORD:-dpp_registry}
     ports:
-      - "${MOCK_REGISTRY_POSTGRES_PORT:-5434}:5432"
+      - "127.0.0.1:${MOCK_REGISTRY_POSTGRES_PORT:-5434}:5432"
     volumes:
       - dpp-registry-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -37,6 +37,9 @@ services:
       dpp-repo-db:
         condition: service_healthy
     environment:
+      SPRING_PROFILES_ACTIVE: demo-open
+      DPP_REPO_SECURITY_MODE: demo-open
+      DPP_REPO_BIND_ADDRESS: 0.0.0.0
       MOCK_REPO_PORT: ${MOCK_REPO_PORT:-8080}
       DPP_REPO_PORT: ${DPP_REPO_PORT:-8080}
       DPP_REPO_BACKEND: postgres
@@ -44,7 +47,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${MOCK_REPO_POSTGRES_USER:-dpp_repo}
       SPRING_DATASOURCE_PASSWORD: ${MOCK_REPO_POSTGRES_PASSWORD:-dpp_repo}
     ports:
-      - "${MOCK_REPO_PORT:-8080}:${MOCK_REPO_PORT:-8080}"
+      - "127.0.0.1:${MOCK_REPO_PORT:-8080}:${MOCK_REPO_PORT:-8080}"
 
   dpp-registry-api:
     image: ${DPP_REGISTRY_IMAGE:-ghcr.io/cir4fun-eu/dpp-registry-api:0.6.0}
@@ -64,7 +67,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${MOCK_REGISTRY_POSTGRES_USER:-dpp_registry}
       SPRING_DATASOURCE_PASSWORD: ${MOCK_REGISTRY_POSTGRES_PASSWORD:-dpp_registry}
     ports:
-      - "${MOCK_REGISTRY_PORT:-8081}:${MOCK_REGISTRY_PORT:-8081}"
+      - "127.0.0.1:${MOCK_REGISTRY_PORT:-8081}:${MOCK_REGISTRY_PORT:-8081}"
 
 volumes:
   dpp-repo-db-data:

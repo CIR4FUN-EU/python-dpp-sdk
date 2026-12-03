@@ -51,7 +51,8 @@ The commands below:
 3. run the demo;
 4. stop the services.
 
-Every command uses the same project name, so cleanup only affects this demo (project-scoped).
+Every command uses the same project name, so cleanup only affects this demo. The stack uses the
+published images by default. It selects local `demo-open` and binds host ports to loopback.
 
 ### PowerShell
 
@@ -87,6 +88,39 @@ docker compose --env-file "$env_file" -f "$compose_file" -p "$project" down
 
 To see the client calls and the cleanup order, read the commented
 [integration_scenarios.py](src/dpp_mock_services_demo/integration_scenarios.py).
+
+## Optional required-mode security journey
+
+The `security` command is separate from the SDK-only, legacy, and maintained mock-service flows.
+It targets only loopback HTTP endpoints and stops if an anonymous complete read succeeds, so the
+published unsecured mock image cannot satisfy this journey. Follow `deploy/README.md` in the
+matching [Java SDK checkout](https://github.com/CIR4FUN-EU/java-dpp-sdk) to package both services
+with JDK 17. Under **Build from source**, select `configs/cir4fun-secure.env` and keep
+`configs/local-images.env` to run the checkout images. Return to the Python repository root
+and install the matching local SDK and demo.
+
+```powershell
+python -m pip install -e . -e .\examples\mock-services-demo
+```
+
+Copy this demo's `.env.example` to the ignored `.env` file and set the three
+`DPP_DEMO_*_SECRET` values to the disposable `dpp-reader`, `dpp-editor`, and `foreign-reader`
+secrets from `deploy/keycloak/realm-export.json` in the Java checkout. Run the journey after Compose reports the stack is ready.
+
+```powershell
+python -m dpp_mock_services_demo security --env-file .\examples\mock-services-demo\.env
+```
+
+The command acquires client-credentials tokens in demo-owned code, never displays them, and does
+not write a report. It tests anonymous disclosure, missing/invalid-token denial, organization
+concealment, FULL/COMPRESSED reads, Editor create and exact brand-leaf update, then same-organization
+Reader denial for whole PATCH and DELETE. It uses unique DPP/product identifiers and leaves the
+resulting record in the disposable PostgreSQL volume for inspection. Use the
+Java deployment guide's project-scoped stop command to retain that data.
+
+Set `DPP_SECURITY_REPO_URL`, `DPP_SECURITY_TOKEN_URL`, or `DPP_SECURITY_SEEDED_DPP_ID` in the
+ignored `.env` only when using non-default loopback ports or a different secure-demo seed. Never
+use real credentials with this disposable local stack.
 
 ## If something goes wrong
 
