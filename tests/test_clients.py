@@ -361,8 +361,7 @@ def test_anonymous_canonical_and_internal_repo_reads_encode_ids_and_suppress_aut
         ]
         assert "authorization" not in seen[0].headers
         assert all(
-            request.headers["authorization"] == "Bearer caller-owned-token"
-            for request in seen[1:]
+            request.headers["authorization"] == "Bearer caller-owned-token" for request in seen[1:]
         )
     finally:
         raw.close()

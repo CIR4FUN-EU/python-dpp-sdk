@@ -130,9 +130,7 @@ def test_security_journey_uses_java_routes_and_never_leaks_tokens() -> None:
         "PATCH",  # forbidden whole document
         "DELETE",  # forbidden delete
     ]
-    assert str(api_requests[0].url) == (
-        "http://127.0.0.1:8080/demo/views/dpps/seeded-dpp"
-    )
+    assert str(api_requests[0].url) == ("http://127.0.0.1:8080/demo/views/dpps/seeded-dpp")
     assert api_requests[0].headers.get("authorization") is None
     assert api_requests[1].headers.get("authorization") is None
     assert api_requests[2].headers.get("authorization") is None
@@ -142,8 +140,7 @@ def test_security_journey_uses_java_routes_and_never_leaks_tokens() -> None:
         "http://127.0.0.1:8080/v1/dpps/seeded-dpp?representation=full"
     )
     assert api_requests[8].url.raw_path.decode() == (
-        "/v1/dpps/created-dpp/elements/%24.elements%5B5%5D.elements%5B3%5D"
-        "?representation=full"
+        "/v1/dpps/created-dpp/elements/%24.elements%5B5%5D.elements%5B3%5D?representation=full"
     )
     assert api_requests[9].headers["authorization"] == "Bearer token-dpp-reader"
     assert api_requests[10].headers["authorization"] == "Bearer token-dpp-reader"

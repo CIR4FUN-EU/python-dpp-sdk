@@ -184,7 +184,7 @@ def test_package_version_cli_reports_the_current_package_version(
     assert capsys.readouterr().out.strip() == _current_package_version()
 
 
-def test_0_5_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
+def test_0_6_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     package_version = _current_package_version()
     package = (ROOT / "src" / "dpp_sdk" / "__init__.py").read_text(encoding="utf-8")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -193,16 +193,19 @@ def test_0_5_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     demo_pyproject = (ROOT / "examples" / "mock-services-demo" / "pyproject.toml").read_text(
         encoding="utf-8"
     )
+    demo_compose = (ROOT / "examples" / "mock-services-demo" / "compose.yaml").read_text(
+        encoding="utf-8"
+    )
     demo_readme = (ROOT / "examples" / "mock-services-demo" / "README.md").read_text(
         encoding="utf-8"
     )
     workflow = MOCK_SERVICES_WORKFLOW.read_text(encoding="utf-8")
 
-    assert package_version == "0.5.0"
+    assert package_version == "0.6.0"
     assert f'__version__ = "{package_version}"' in package
-    assert "## [Unreleased]" in changelog
     assert "## [0.4.0]" in changelog
     assert "## [0.5.0]" in changelog
+    assert "## [0.6.0] - " in changelog
     assert "Breaking changes and migration" in changelog
     assert "DppRepoClient(base_url, codec, validate_dpp4fun)" in changelog
     assert "if not validation.is_valid" in changelog
@@ -214,6 +217,8 @@ def test_0_5_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     assert "unpublished" not in changelog.lower()
     assert "release candidate" not in changelog.lower()
     assert f'dependencies = ["dpp-sdk=={package_version}", "httpx>=0.27"]' in demo_pyproject
+    assert "dpp-repo-api:0.7.0" in demo_compose
+    assert "dpp-registry-api:0.7.0" in demo_compose
     assert "dpp-sdk==0.4.0" not in demo_readme
     assert "manifest unknown" not in demo_readme.lower()
     assert "remains unverified" not in demo_readme.lower()

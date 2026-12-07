@@ -4,13 +4,24 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-07
+
+### Added
+
+- Added generic repository listing and lifecycle-event reads, explicit anonymous same-endpoint DPP reads, and metadata-only mock-registry list/lookups to the Java and Python clients.
+- Added `DppRepoClient.read_public_disclosure()` for the backend's non-standard, allowlisted public disclosure endpoint.
+
+### Changed
+
+- Public disclosure requests now omit configured bearer credentials; the existing allowlisted compatibility route remains available across demo-open and required modes.
+
+### Security
+
+- Repository and Registry clients reject credentials in base URLs. Configure authentication on a caller-owned `httpx.Client`.
+
+### Documentation
 
 - Documented the complete repository and registry client endpoint/options inventory and confirmed that the proposed internal HEAD route is absent from the current API.
-- Added generic repository listing and lifecycle-event reads, explicit anonymous same-endpoint DPP reads, and metadata-only mock-registry list/lookups to the Java and Python clients.
-- Public disclosure requests now omit configured bearer credentials; the existing allowlisted compatibility route remains available across demo-open and required modes.
-- Added `DppRepoClient.read_public_disclosure()` for the backend's non-standard, allowlisted public disclosure endpoint.
-- Repository and Registry clients reject credentials in base URLs. Configure authentication on a caller-owned `httpx.Client`.
 - The optional mock-services demo adds a `security` command for the matching local Java required-mode checkout.
 
 ## [0.5.0] - 2026-10-30
@@ -193,7 +204,8 @@ First public release of the Python port of the Mock DPP SDK.
 - `dpp_sdk.clients` — `httpx`-based HTTP clients for the DPP repository and registry APIs.
 - Packaging: PEP 621 `pyproject.toml`, `src/` layout, `py.typed` marker, sdist + wheel build.
 
-[Unreleased]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.5.0...main
+[Unreleased]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.6.0...main
+[0.6.0]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.2.1...v0.4.0
 [0.2.1]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.1.1...v0.2.1

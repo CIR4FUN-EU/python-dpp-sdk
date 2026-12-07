@@ -255,8 +255,7 @@ def _check_complete_dpp(payload: Any, dpp_id: str, representation: str) -> None:
         has_complete_shape = expected_aspects.issubset(actual_aspects)
     else:
         has_complete_shape = all(
-            isinstance(payload.get(aspect), dict)
-            for aspect in expected_aspects
+            isinstance(payload.get(aspect), dict) for aspect in expected_aspects
         )
     if (
         payload.get("digitalProductPassportId") != dpp_id
@@ -328,9 +327,7 @@ class _MutableBearer(httpx.Auth):
     def __init__(self, token: str | None) -> None:
         self.token = token
 
-    def auth_flow(
-        self, request: httpx.Request
-    ) -> Generator[httpx.Request, httpx.Response, None]:
+    def auth_flow(self, request: httpx.Request) -> Generator[httpx.Request, httpx.Response, None]:
         if self.token is not None:
             request.headers["Authorization"] = f"Bearer {self.token}"
         yield request
