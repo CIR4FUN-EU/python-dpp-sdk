@@ -36,7 +36,7 @@ def test_readme_documents_current_model_and_client_contracts() -> None:
         "not a claim of full conformance",
         "JSON Merge Patch (RFC 7396)",
         "JSONPath (RFC 9535)",
-        "no lifecycle-event history",
+        "lifecycle-event reads",
         "pip install dpp-sdk",
     ):
         assert required_text in normalized_readme

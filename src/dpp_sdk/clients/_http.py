@@ -82,12 +82,44 @@ def request_api(
     body: str | None,
     *,
     allow_no_content: bool = False,
+    authenticate: bool = True,
 ) -> DppApiResponse:
+    response = _send(client, method, url, body, authenticate=authenticate)
+
+    if response.status_code == 204 and allow_no_content:
+        return DppApiResponse(status_code=DppStatusCode.SuccessNoContent)
+    api_response = parse_response(response.text)
+    _require_success(api_response, response.text)
+    return api_response
+
+
+def request_json(client: httpx.Client, method: str, url: str, *, authenticate: bool = True) -> Any:
+    """Return a successful unwrapped JSON response using the shared HTTP error boundary."""
+    response = _send(client, method, url, None, authenticate=authenticate)
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise DppMappingClientError("DPP JSON response could not be mapped") from exc
+
+
+def _send(
+    client: httpx.Client,
+    method: str,
+    url: str,
+    body: str | None,
+    *,
+    authenticate: bool = True,
+) -> httpx.Response:
     headers = {"Accept": "application/json"}
     if body is not None:
         headers["Content-Type"] = "application/json"
     try:
-        response = client.request(method, url, content=body, headers=headers)
+        if authenticate:
+            response = client.request(method, url, content=body, headers=headers)
+        else:
+            request = client.build_request(method, url, content=body, headers=headers)
+            request.headers.pop("authorization", None)
+            response = client.send(request, auth=None)
     except httpx.TimeoutException as exc:
         raise DppNetworkClientError("DPP HTTP request timed out") from exc
     except httpx.TransportError as exc:
@@ -95,11 +127,7 @@ def request_api(
 
     if not 200 <= response.status_code < 300:
         _raise_http(response.status_code, response.text)
-    if response.status_code == 204 and allow_no_content:
-        return DppApiResponse(status_code=DppStatusCode.SuccessNoContent)
-    api_response = parse_response(response.text)
-    _require_success(api_response, response.text)
-    return api_response
+    return response
 
 
 def parse_response(raw_body: str) -> DppApiResponse:

@@ -62,9 +62,10 @@ Do not put credentials in the base URL; configure authentication explicitly on t
 ### Repository credentials
 
 For the Java repository in `required` mode, supply an authenticated `httpx.Client`.
-The caller obtains and refreshes tokens and owns the HTTPX client. Use a separate
-unauthenticated HTTPX request for `GET /demo/views/dpps/{dppId}`, the Java repository's
-public disclosure endpoint.
+The caller obtains and refreshes tokens and owns the HTTPX client. `read_public_disclosure()` always
+omits configured bearer credentials when calling the allowlisted public view. Use
+`read_dpp_by_id(..., include_authorization=False)` for an anonymous request to the canonical
+`/v1/dpps/{dpp_id}` route; in required mode this returns the public projection.
 
 ```python
 import os
@@ -86,12 +87,17 @@ mode requires explicit grants for whole-passport PATCH and DELETE.
 Repository reads and updates return `DppApiResponse`. Create returns `CreateDppResponse`, delete
 returns `DeleteDppResponse`, and batch identifier lookup returns `ReadDppIdsResponse`. Registry
 registration returns `RegisterDppResponse`. These wrappers expose Python `snake_case` attributes
-while retaining the canonical JSON aliases.
+while retaining the canonical JSON aliases. Alongside standard-defined operations, the repository
+and registry clients support selected non-standard endpoints as implementation-specific usability
+extensions.
 
 | Public method | HTTP operation and payload | Result |
 | --- | --- | --- |
 | `create_dpp(dpp, representation=COMPRESSED)` | `POST /v1/dpps`; JSON-compatible DPP value | `CreateDppResponse` |
-| `read_dpp_by_id(dpp_id, representation=COMPRESSED)` | `GET /v1/dpps/{dpp_id}` | `DppApiResponse` |
+| `read_dpp_by_id(dpp_id, representation=COMPRESSED, *, include_authorization=True)` | `GET /v1/dpps/{dpp_id}` | `DppApiResponse` |
+| `read_public_disclosure(dpp_id)` | `GET /demo/views/dpps/{dpp_id}` | Unwrapped JSON object |
+| `read_dpp_list()` | `GET /internal/dpps` | `DppApiResponse` (active IDs; required mode uses LIST grant) |
+| `read_dpp_events(dpp_id)` | `GET /internal/dpps/{dpp_id}/events` | `DppApiResponse` (required mode uses EVENTS_READ and ownership) |
 | `read_dpp_by_product_id(product_id, representation=COMPRESSED)` | `GET /v1/dppsByProductId/{product_id}` | `DppApiResponse` |
 | `read_dpp_version_by_id_and_date(dpp_id, date, representation=COMPRESSED)` | `GET /v1/dppsByIdAndDate/{dpp_id}?date=...`; `date` must be timezone-aware | `DppApiResponse` |
 | `read_dpp_ids_by_product_ids(product_ids, limit=None, cursor=None)` | `POST /v1/dppsByProductIds`; `ReadDppIdsRequest` JSON | `ReadDppIdsResponse` |
@@ -100,9 +106,18 @@ while retaining the canonical JSON aliases.
 | `read_data_element(dpp_id, element_id_path, representation=COMPRESSED)` | `GET /v1/dpps/{dpp_id}/elements/{element_id_path}` | `DppApiResponse` |
 | `update_data_element(dpp_id, element_id_path, data_element, representation=COMPRESSED)` | `PATCH /v1/dpps/{dpp_id}/elements/{element_id_path}`; JSON DataElement value | `DppApiResponse` |
 | `post_new_dpp_to_registry(request)` | `POST /v1/registerDPP`; `RegisterDppRequest` or JSON-compatible mapping | `RegisterDppResponse` |
+| `read_dpp_list()` (registry client) | `GET /internal/dpps` | `DppApiResponse` (registered DPP IDs in the mock registry) |
+| `read_dpp_by_registry_id(registry_id)` | `GET /internal/dpps/{registry_id}` | `DppApiResponse` (metadata-only mock-registry record) |
+| `read_dpp_by_dpp_id(dpp_id)` | `GET /internal/dpps/by-dpp-id/{dpp_id}` | `DppApiResponse` (metadata-only mock-registry record) |
 
 `COMPRESSED` is the default. Pass `DppRepresentation.FULL` when you want to decode the result into
 a typed passport; see [Representation and wire behavior](#representation-and-wire-behavior).
+
+Dynamic path values are percent-encoded as individual segments. Repository calls use the configured
+`httpx.Client` credentials by default; `include_authorization=False` suppresses them for the canonical
+public read, and `read_public_disclosure()` always suppresses them. Registry requests have no bearer
+authentication contract. `HEAD /internal/dpps/{dpp_id}` is not exposed because the current Repository
+has no matching controller operation and its route tests assert that OpenAPI does not define it.
 
 ## Envelopes and errors
 
@@ -161,7 +176,8 @@ cursor on a later call to request the next page; the client has no iterator or a
 `RegisterDppRequest` contains optional `unique_product_identifier`,
 `digital_product_passport_id`, `unique_economic_operator_identifier`, and `dpp_api_endpoint` fields.
 The request is registry metadata: it does not upload a passport. Registration may return an optional
-`registration_id`; there is no public registry read-back or delete method in this Python client.
+`registration_id`; the selected mock-registry lookup methods above read metadata by registry or DPP ID.
+The client has no registry delete method.
 
 ## Decode a response into a typed passport
 
@@ -195,8 +211,8 @@ so run it against a disposable service.
 
 - The transport buffers complete responses in memory. The SDK sets no maximum response size.
 - No built-in token acquisition, retries, automatic pagination, or async client.
-- No registry read-back or delete.
+- No registry delete or backup-operator support. Registry lookups return only metadata from the local mock registry.
 - No JSON Merge Patch or JSONPath implementation; PATCH semantics belong to the service.
 - No validation: validate passports with the model validators before sending them.
-- Mock-service `/internal/...` routes are not client operations.
+- Only the documented repository list/events and mock-registry list/lookup `/internal/...` routes are exposed; health and infrastructure routes are not client operations.
 

@@ -67,6 +67,9 @@ EXECUTED_GUIDES = ("docs/model-guide.md", "docs/extending.md")
 REPOSITORY_OPERATIONS = (
     "create_dpp",
     "read_dpp_by_id",
+    "read_public_disclosure",
+    "read_dpp_list",
+    "read_dpp_events",
     "read_dpp_by_product_id",
     "read_dpp_version_by_id_and_date",
     "read_dpp_ids_by_product_ids",
@@ -74,6 +77,8 @@ REPOSITORY_OPERATIONS = (
     "read_data_element",
     "update_data_element",
     "delete_dpp_by_id",
+    "read_dpp_by_registry_id",
+    "read_dpp_by_dpp_id",
 )
 DIAGRAM_STEMS = (
     "python-sdk-overview",

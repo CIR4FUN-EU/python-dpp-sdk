@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from . import _http
 from .errors import DppMappingClientError
-from .payloads import RegisterDppRequest, RegisterDppResponse
+from .payloads import DppApiResponse, RegisterDppRequest, RegisterDppResponse
 
 
 class DppRegistryClient:
@@ -71,6 +71,25 @@ class DppRegistryClient:
             )
         except ValidationError as exc:
             raise DppMappingClientError("Registry response could not be mapped") from exc
+
+    def read_dpp_by_registry_id(self, registry_id: str) -> DppApiResponse:
+        """Read metadata-only mock registry record by registry record ID."""
+        return self._read("/internal/dpps/" + _segment(registry_id))
+
+    def read_dpp_list(self) -> DppApiResponse:
+        """List DPP IDs registered in the metadata-only mock registry."""
+        return self._read("/internal/dpps")
+
+    def read_dpp_by_dpp_id(self, dpp_id: str) -> DppApiResponse:
+        """Read metadata-only mock registry record by DPP ID."""
+        return self._read("/internal/dpps/by-dpp-id/" + _segment(dpp_id))
+
+    def _read(self, path: str) -> DppApiResponse:
+        return _http.request_api(self._client, "GET", _http.resolve(self._base_url, path), None)
+
+
+def _segment(value: str) -> str:
+    return _http.encode_segment(value)
 
 
 def _missing_registry_payload() -> DppMappingClientError:

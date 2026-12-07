@@ -6,6 +6,10 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
 
 ## [Unreleased]
 
+- Documented the complete repository and registry client endpoint/options inventory and confirmed that the proposed internal HEAD route is absent from the current API.
+- Added generic repository listing and lifecycle-event reads, explicit anonymous same-endpoint DPP reads, and metadata-only mock-registry list/lookups to the Java and Python clients.
+- Public disclosure requests now omit configured bearer credentials; the existing allowlisted compatibility route remains available across demo-open and required modes.
+- Added `DppRepoClient.read_public_disclosure()` for the backend's non-standard, allowlisted public disclosure endpoint.
 - Repository and Registry clients reject credentials in base URLs. Configure authentication on a caller-owned `httpx.Client`.
 - The optional mock-services demo adds a `security` command for the matching local Java required-mode checkout.
 

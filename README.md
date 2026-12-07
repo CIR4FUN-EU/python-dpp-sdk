@@ -265,7 +265,7 @@ Not included:
   tokens with HTTPX and for how responses are buffered.
 - No complete JSON Merge Patch (RFC 7396) or JSONPath (RFC 9535) implementation. The client sends
   your update as-is, and the service decides how to apply it.
-- No registry delete or read-back, no backup-operator support, and no lifecycle-event history.
+- No registry delete or backup-operator support. Selected non-standard clients provide local mock-registry metadata lookups and repository lifecycle-event reads.
 - COMPRESSED JSON is the JSON API shape used by the Java services, not the XML form in
   EN 18223 Annex B.
 - No connection to a real EU registry, and no production hardening.

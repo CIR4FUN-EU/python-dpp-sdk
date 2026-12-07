@@ -308,6 +308,82 @@ def test_repository_operation_contracts(
     raw.close()
 
 
+def test_public_disclosure_returns_unwrapped_json_without_caller_auth() -> None:
+    seen: list[httpx.Request] = []
+    raw = httpx.Client(
+        transport=transport_for(
+            body={"digitalProductPassportId": "d/1", "name": "Chair"}, seen=seen
+        ),
+        auth=StaticBearer("caller-owned-token"),
+    )
+    repo = DppRepoClient("https://api.example/root", client=raw)
+    try:
+        disclosure = repo.read_public_disclosure("d/1")
+
+        assert disclosure == {"digitalProductPassportId": "d/1", "name": "Chair"}
+        assert seen[0].method == "GET"
+        assert str(seen[0].url) == "https://api.example/root/demo/views/dpps/d%2F1"
+        assert "authorization" not in seen[0].headers
+    finally:
+        raw.close()
+
+
+def test_anonymous_canonical_and_internal_repo_reads_encode_ids_and_suppress_auth() -> None:
+    seen: list[httpx.Request] = []
+
+    def response(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        payload = (
+            {"public": True}
+            if request.url.raw_path.decode() == "/root/v1/dpps/d%2F1"
+            else ["d-1"]
+            if request.url.raw_path.decode() == "/root/internal/dpps"
+            else [{"eventType": "DPP_CREATED"}]
+        )
+        return httpx.Response(
+            200,
+            json={"statusCode": "Success", "payload": payload, "message": []},
+        )
+
+    raw = httpx.Client(
+        transport=httpx.MockTransport(response),
+        auth=StaticBearer("caller-owned-token"),
+    )
+    repo = DppRepoClient("https://api.example/root", client=raw)
+    try:
+        assert repo.read_dpp_by_id("d/1", include_authorization=False).payload == {"public": True}
+        assert repo.read_dpp_list().payload == ["d-1"]
+        assert repo.read_dpp_events("d/1").payload == [{"eventType": "DPP_CREATED"}]
+        assert [request.url.raw_path.decode() for request in seen] == [
+            "/root/v1/dpps/d%2F1",
+            "/root/internal/dpps",
+            "/root/internal/dpps/d%2F1/events",
+        ]
+        assert "authorization" not in seen[0].headers
+        assert all(
+            request.headers["authorization"] == "Bearer caller-owned-token"
+            for request in seen[1:]
+        )
+    finally:
+        raw.close()
+
+
+def test_public_disclosure_keeps_http_errors_and_rejects_non_object_json() -> None:
+    repo, raw = client_for(
+        DppRepoClient,
+        {"statusCode": "ClientErrorResourceNotFound", "message": []},
+        status=404,
+    )
+    with pytest.raises(DppApiClientError):
+        repo.read_public_disclosure("missing")
+    raw.close()
+
+    repo, raw = client_for(DppRepoClient, [])
+    with pytest.raises(DppMappingClientError, match="Public disclosure"):
+        repo.read_public_disclosure("not-an-object")
+    raw.close()
+
+
 def test_registry_operation_uses_canonical_request_and_response_fields() -> None:
     seen: list[httpx.Request] = []
     registry, raw = client_for(
@@ -334,6 +410,35 @@ def test_registry_operation_uses_canonical_request_and_response_fields() -> None
     }
     assert result.registration_id == "r1"
     raw.close()
+
+
+def test_registry_lookups_use_encoded_internal_routes_and_generic_responses() -> None:
+    seen: list[httpx.Request] = []
+    registry, raw = client_for(
+        DppRegistryClient,
+        {"statusCode": "Success", "payload": {"registryIdentifier": "r/1"}, "message": []},
+        seen=seen,
+    )
+    try:
+        assert registry.read_dpp_by_registry_id("r/1").payload == {"registryIdentifier": "r/1"}
+        assert registry.read_dpp_by_dpp_id("d/1").payload == {"registryIdentifier": "r/1"}
+        assert [str(request.url) for request in seen] == [
+            "https://api.example/root/internal/dpps/r%2F1",
+            "https://api.example/root/internal/dpps/by-dpp-id/d%2F1",
+        ]
+    finally:
+        raw.close()
+
+
+def test_registry_list_reads_generic_identifier_envelope() -> None:
+    registry, raw = client_for(
+        DppRegistryClient,
+        {"statusCode": "Success", "payload": ["d-1"], "message": []},
+    )
+    try:
+        assert registry.read_dpp_list().payload == ["d-1"]
+    finally:
+        raw.close()
 
 
 def test_204_and_operation_specific_payloads_keep_envelope_metadata() -> None:
