@@ -22,7 +22,6 @@ from .payloads import (
 )
 
 _DPPS = "/v1/dpps"
-_PUBLIC_DISCLOSURE = "/demo/views/dpps/"
 _INTERNAL_DPPS = "/internal/dpps"
 
 
@@ -87,11 +86,11 @@ class DppRepoClient:
         )
 
     def read_dpp_list(self) -> DppApiResponse:
-        """List active repository DPP IDs; required mode applies the LIST grant."""
+        """List active repository DPP IDs; secured mode applies the LIST grant."""
         return self._send("GET", _INTERNAL_DPPS, None)
 
     def read_dpp_events(self, dpp_id: str) -> DppApiResponse:
-        """Read lifecycle events; required mode checks EVENTS_READ and DPP ownership."""
+        """Read lifecycle events; secured mode checks EVENTS_READ and DPP ownership."""
         return self._send("GET", _INTERNAL_DPPS + "/" + _segment(dpp_id) + "/events", None)
 
     def read_dpp_by_product_id(
@@ -105,15 +104,12 @@ class DppRepoClient:
         return self._send("GET", path, None)
 
     def read_public_disclosure(self, dpp_id: str) -> dict[str, Any]:
-        """Read the repository's non-standard, allowlisted public disclosure JSON for a DPP."""
-        disclosure = _http.request_json(
-            self._client,
-            "GET",
-            _http.resolve(self._base_url, _PUBLIC_DISCLOSURE + _segment(dpp_id)),
-            authenticate=False,
-        )
+        """Read the allowlisted public disclosure anonymously via ``GET /v1/dpps/{dpp_id}``."""
+        disclosure = self._send(
+            "GET", self._dpp_path(dpp_id), None, include_authorization=False
+        ).payload
         if not isinstance(disclosure, dict):
-            raise DppMappingClientError("Public disclosure response could not be mapped")
+            raise _mapping_error("payload")
         return disclosure
 
     def read_dpp_version_by_id_and_date(

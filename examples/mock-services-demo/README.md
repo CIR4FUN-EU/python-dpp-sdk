@@ -89,7 +89,7 @@ docker compose --env-file "$env_file" -f "$compose_file" -p "$project" down
 To see the client calls and the cleanup order, read the commented
 [integration_scenarios.py](src/dpp_mock_services_demo/integration_scenarios.py).
 
-## Optional required-mode security journey
+## Optional secured-mode security journey
 
 The `security` command is separate from the SDK-only, legacy, and maintained mock-service flows.
 It targets only loopback HTTP endpoints and stops if an anonymous complete read succeeds, so the
@@ -112,7 +112,8 @@ python -m dpp_mock_services_demo security --env-file .\examples\mock-services-de
 ```
 
 The command acquires client-credentials tokens in demo-owned code, never displays them, and does
-not write a report. It tests anonymous disclosure, missing/invalid-token denial, organization
+not write a report. It tests the anonymous public projection of `GET /v1/dpps/{dppId}`,
+invalid-token denial, organization
 concealment, FULL/COMPRESSED reads, Editor create and exact brand-leaf update, then same-organization
 Reader denial for whole PATCH and DELETE. It uses unique DPP/product identifiers and leaves the
 resulting record in the disposable PostgreSQL volume for inspection. Use the

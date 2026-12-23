@@ -9,8 +9,13 @@ import httpx
 from pydantic import ValidationError
 
 from . import _http
-from .errors import DppMappingClientError
-from .payloads import DppApiResponse, RegisterDppRequest, RegisterDppResponse
+from .errors import DppApiClientError, DppHttpClientError, DppMappingClientError
+from .payloads import (
+    DppApiResponse,
+    RegisterDppRequest,
+    RegisterDppResponse,
+    RegistryRecord,
+)
 
 
 class DppRegistryClient:
@@ -72,17 +77,37 @@ class DppRegistryClient:
         except ValidationError as exc:
             raise DppMappingClientError("Registry response could not be mapped") from exc
 
-    def read_dpp_by_registry_id(self, registry_id: str) -> DppApiResponse:
-        """Read metadata-only mock registry record by registry record ID."""
-        return self._read("/internal/dpps/" + _segment(registry_id))
+    def read_dpp_by_registry_id(self, registry_id: str) -> RegistryRecord | None:
+        """Read a metadata-only mock registry record by registry record ID; None on HTTP 404."""
+        return self._read_record("/internal/dpps/" + _segment(registry_id))
 
-    def read_dpp_list(self) -> DppApiResponse:
+    def read_dpp_list(self) -> list[str]:
         """List DPP IDs registered in the metadata-only mock registry."""
-        return self._read("/internal/dpps")
+        payload = _http.require_payload(self._read("/internal/dpps"))
+        if not isinstance(payload, list) or not all(isinstance(item, str) for item in payload):
+            raise _missing_registry_payload()
+        return payload
 
-    def read_dpp_by_dpp_id(self, dpp_id: str) -> DppApiResponse:
-        """Read metadata-only mock registry record by DPP ID."""
-        return self._read("/internal/dpps/by-dpp-id/" + _segment(dpp_id))
+    def read_dpp_by_dpp_id(self, dpp_id: str) -> RegistryRecord | None:
+        """Read a metadata-only mock registry record by DPP ID; None on HTTP 404."""
+        return self._read_record("/internal/dpps/by-dpp-id/" + _segment(dpp_id))
+
+    def _read_record(self, path: str) -> RegistryRecord | None:
+        try:
+            response = self._read(path)
+        except DppApiClientError as exc:
+            if exc.http_status == 404:
+                return None
+            raise
+        except DppHttpClientError as exc:
+            if exc.status_code == 404:
+                return None
+            raise
+        payload = _http.require_payload(response)
+        try:
+            return RegistryRecord.model_validate(payload)
+        except ValidationError as exc:
+            raise DppMappingClientError("Registry record could not be mapped") from exc
 
     def _read(self, path: str) -> DppApiResponse:
         return _http.request_api(self._client, "GET", _http.resolve(self._base_url, path), None)

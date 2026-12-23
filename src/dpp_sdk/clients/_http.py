@@ -93,15 +93,6 @@ def request_api(
     return api_response
 
 
-def request_json(client: httpx.Client, method: str, url: str, *, authenticate: bool = True) -> Any:
-    """Return a successful unwrapped JSON response using the shared HTTP error boundary."""
-    response = _send(client, method, url, None, authenticate=authenticate)
-    try:
-        return response.json()
-    except ValueError as exc:
-        raise DppMappingClientError("DPP JSON response could not be mapped") from exc
-
-
 def _send(
     client: httpx.Client,
     method: str,

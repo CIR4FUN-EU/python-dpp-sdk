@@ -88,7 +88,7 @@ class SecurityDemoResult:
 
     @property
     def passed(self) -> bool:
-        return len(self.steps) == 11
+        return len(self.steps) == 9
 
 
 def run_security_demo(
@@ -105,21 +105,13 @@ def run_security_demo(
             httpx.Client(transport=api_transport, follow_redirects=False) as api_http,
             httpx.Client(transport=token_transport, follow_redirects=False) as token_http,
         ):
-            public = api_http.get(
-                f"{config.repository_url}/demo/views/dpps/{config.seeded_dpp_id}",
-                headers={"Accept": "application/json"},
-            )
-            _require(public.status_code == 200, "public disclosure returned an unexpected status")
-            _check_public_disclosure(public.json())
-            steps.append("public-disclosure")
-
             api = DppRepoClient(config.repository_url, client=api_http)
             bearer = _MutableBearer(None)
             api_http.auth = bearer
-            _expect_denial("required-mode", 401, lambda: api.read_dpp_by_id(config.seeded_dpp_id))
-            steps.append("required-mode-proof")
-            _expect_denial("missing-token", 401, lambda: api.read_dpp_by_id(config.seeded_dpp_id))
-            steps.append("missing-token-denied")
+            # Secured mode answers the anonymous canonical read with the public projection;
+            # a demo-open server returns the complete passport and fails this shape check.
+            _check_public_disclosure(api.read_public_disclosure(config.seeded_dpp_id))
+            steps.append("public-disclosure")
 
             bearer.token = "invalid"
             _expect_denial("invalid-token", 401, lambda: api.read_dpp_by_id(config.seeded_dpp_id))

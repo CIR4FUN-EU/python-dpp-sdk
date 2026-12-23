@@ -4,6 +4,31 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed (breaking for client consumers)
+
+- `DppRegistryClient.read_dpp_by_registry_id()` and `read_dpp_by_dpp_id()` return a typed
+  `RegistryRecord` or `None` when the registry answers HTTP 404, and `read_dpp_list()` returns
+  `list[str]`. All three returned `DppApiResponse` before. This follows the Java client's typed
+  registry lookups; the JSON is unchanged.
+
+### Added
+
+- `RegistryRecord` in `dpp_sdk.clients`: one registry entry with `registry_identifier`,
+  `dpp_identifier`, `product_identifier`, `operator_identifier`, `repo_url`, `registered_at` and
+  `last_updated_at`.
+
+### Changed
+
+- `DppRepoClient.read_public_disclosure()` now reads the allowlisted public disclosure anonymously
+  from `GET /v1/dpps/{dpp_id}` and returns the unwrapped envelope payload. The Java Repository
+  removed the `/demo/views/dpps/{dppId}` compatibility route.
+- The optional mock-services-demo `security` command expects the anonymous canonical read to answer
+  with the public projection instead of `401`, matching the Java secured-mode behavior.
+- Documentation calls the Java Repository's authenticated mode `secured`, following the Java SDK's
+  rename of the former `required` mode. The configuration value is `DPP_REPO_SECURITY_MODE=secured`.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

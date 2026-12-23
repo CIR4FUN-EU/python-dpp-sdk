@@ -73,7 +73,7 @@ For a locally built pair, follow `deploy/README.md` in the matching
 `DPP_REGISTRY_IMAGE` in the Python demo environment file to the exact local image names,
 including tags. Start the Python Compose stack with `up -d --wait --pull never` once all
 images, including PostgreSQL 16, are present locally. Use the Java secure stack for the
-[required-mode journey](README.md#optional-required-mode-security-journey).
+[secured-mode journey](README.md#optional-secured-mode-security-journey).
 
 ## Optional PowerShell lifecycle helper
 

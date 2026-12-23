@@ -32,10 +32,17 @@ def test_security_journey_uses_java_routes_and_never_leaks_tokens() -> None:
         api_requests.append(request)
         path = request.url.path
         token = request.headers.get("authorization", "")
-        if path == "/demo/views/dpps/seeded-dpp":
+        if path == "/v1/dpps/seeded-dpp" and not token:
             return httpx.Response(
                 200,
-                json={"disclosureVersion": "1", "data": {"nameplate": {"brand": "Cir4Fun"}}},
+                json={
+                    "statusCode": "Success",
+                    "payload": {
+                        "disclosureVersion": "1",
+                        "data": {"nameplate": {"brand": "Cir4Fun"}},
+                    },
+                    "message": [],
+                },
             )
         if path == "/v1/dpps/seeded-dpp":
             if token == "Bearer token-foreign-reader":
@@ -118,9 +125,7 @@ def test_security_journey_uses_java_routes_and_never_leaks_tokens() -> None:
     assert result.passed
     assert len(token_requests) == 3
     assert [request.method for request in api_requests] == [
-        "GET",  # public disclosure
-        "GET",  # required-mode proof, no token
-        "GET",  # missing token
+        "GET",  # anonymous public projection
         "GET",  # invalid token
         "GET",  # foreign organization
         "GET",  # compressed read
@@ -130,27 +135,23 @@ def test_security_journey_uses_java_routes_and_never_leaks_tokens() -> None:
         "PATCH",  # forbidden whole document
         "DELETE",  # forbidden delete
     ]
-    assert str(api_requests[0].url) == ("http://127.0.0.1:8080/demo/views/dpps/seeded-dpp")
+    assert str(api_requests[0].url) == "http://127.0.0.1:8080/v1/dpps/seeded-dpp"
     assert api_requests[0].headers.get("authorization") is None
-    assert api_requests[1].headers.get("authorization") is None
-    assert api_requests[2].headers.get("authorization") is None
-    assert api_requests[3].headers["authorization"] == "Bearer invalid"
-    assert str(api_requests[5].url) == "http://127.0.0.1:8080/v1/dpps/seeded-dpp"
-    assert str(api_requests[6].url) == (
+    assert api_requests[1].headers["authorization"] == "Bearer invalid"
+    assert str(api_requests[3].url) == "http://127.0.0.1:8080/v1/dpps/seeded-dpp"
+    assert str(api_requests[4].url) == (
         "http://127.0.0.1:8080/v1/dpps/seeded-dpp?representation=full"
     )
-    assert api_requests[8].url.raw_path.decode() == (
+    assert api_requests[6].url.raw_path.decode() == (
         "/v1/dpps/created-dpp/elements/%24.elements%5B5%5D.elements%5B3%5D?representation=full"
     )
-    assert api_requests[9].headers["authorization"] == "Bearer token-dpp-reader"
-    assert api_requests[10].headers["authorization"] == "Bearer token-dpp-reader"
+    assert api_requests[7].headers["authorization"] == "Bearer token-dpp-reader"
+    assert api_requests[8].headers["authorization"] == "Bearer token-dpp-reader"
     output = repr(result)
     for token in ("token-dpp-reader", "token-dpp-editor", "token-foreign-reader"):
         assert token not in output
     assert result.steps == (
         "public-disclosure",
-        "required-mode-proof",
-        "missing-token-denied",
         "invalid-token-denied",
         "cross-organization-denied",
         "compressed-read",
@@ -179,15 +180,10 @@ def test_unsecured_target_fails_closed_without_token_workaround() -> None:
 
     def api_handler(request: httpx.Request) -> httpx.Response:
         api_requests.append(request)
-        if request.url.path.startswith("/demo/views/"):
-            return httpx.Response(
-                200,
-                json={"disclosureVersion": "1", "data": {"nameplate": {"brand": "Cir4Fun"}}},
-            )
         # A demo-open server returning a complete DPP anonymously is rejected.
         return httpx.Response(
             200,
-            json={"statusCode": "Success", "payload": {}, "message": []},
+            json={"statusCode": "Success", "payload": {"elements": []}, "message": []},
         )
 
     config = SecurityDemoConfig(
@@ -198,9 +194,9 @@ def test_unsecured_target_fails_closed_without_token_workaround() -> None:
         editor_secret="editor",
         foreign_reader_secret="foreign",
     )
-    with pytest.raises(SecurityDemoError, match="required-mode"):
+    with pytest.raises(SecurityDemoError, match="public disclosure"):
         run_security_demo(config, api_transport=httpx.MockTransport(api_handler))
-    assert len(api_requests) == 2
+    assert len(api_requests) == 1
     assert all("authorization" not in request.headers for request in api_requests)
 
 
@@ -217,10 +213,17 @@ def test_token_redirect_is_not_followed_or_used_as_an_auth_fallback() -> None:
 
     def api_handler(request: httpx.Request) -> httpx.Response:
         api_requests.append(request)
-        if request.url.path.startswith("/demo/views/"):
+        if "authorization" not in request.headers:
             return httpx.Response(
                 200,
-                json={"disclosureVersion": "1", "data": {"nameplate": {"brand": "Cir4Fun"}}},
+                json={
+                    "statusCode": "Success",
+                    "payload": {
+                        "disclosureVersion": "1",
+                        "data": {"nameplate": {"brand": "Cir4Fun"}},
+                    },
+                    "message": [],
+                },
             )
         return httpx.Response(401)
 
@@ -244,6 +247,6 @@ def test_token_redirect_is_not_followed_or_used_as_an_auth_fallback() -> None:
             token_transport=httpx.MockTransport(token_handler),
         )
     assert len(token_requests) == 1
-    assert len(api_requests) == 4
-    assert all("authorization" not in request.headers for request in api_requests[:3])
-    assert api_requests[3].headers["authorization"] == "Bearer invalid"
+    assert len(api_requests) == 2
+    assert "authorization" not in api_requests[0].headers
+    assert api_requests[1].headers["authorization"] == "Bearer invalid"

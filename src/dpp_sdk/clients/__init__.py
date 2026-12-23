@@ -19,6 +19,7 @@ from .payloads import (
     ReadDppIdsResponse,
     RegisterDppRequest,
     RegisterDppResponse,
+    RegistryRecord,
 )
 from .registry import DppRegistryClient
 from .repo import DppRepoClient
@@ -42,4 +43,5 @@ __all__ = [
     "ReadDppIdsResponse",
     "RegisterDppRequest",
     "RegisterDppResponse",
+    "RegistryRecord",
 ]

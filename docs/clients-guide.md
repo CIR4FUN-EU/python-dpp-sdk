@@ -61,11 +61,11 @@ Do not put credentials in the base URL; configure authentication explicitly on t
 
 ### Repository credentials
 
-For the Java repository in `required` mode, supply an authenticated `httpx.Client`.
+For the Java repository in `secured` mode, supply an authenticated `httpx.Client`.
 The caller obtains and refreshes tokens and owns the HTTPX client. `read_public_disclosure()` always
-omits configured bearer credentials when calling the allowlisted public view. Use
-`read_dpp_by_id(..., include_authorization=False)` for an anonymous request to the canonical
-`/v1/dpps/{dpp_id}` route; in required mode this returns the public projection.
+omits configured bearer credentials and returns the unwrapped payload of the anonymous canonical
+read. `read_dpp_by_id(..., include_authorization=False)` makes the same anonymous request and
+returns the envelope; in secured mode both return the allowlisted public projection.
 
 ```python
 import os
@@ -79,14 +79,17 @@ with httpx.Client(headers={"Authorization": f"Bearer {os.environ['DPP_ACCESS_TOK
         result = repo.read_dpp_by_id("urn:example:dpp:1", DppRepresentation.FULL)
 ```
 
-The repository decides which operations to allow. For example, the Java repository's required
+The repository decides which operations to allow. For example, the Java repository's secured
 mode requires explicit grants for whole-passport PATCH and DELETE.
 
 ## Public operations
 
 Repository reads and updates return `DppApiResponse`. Create returns `CreateDppResponse`, delete
 returns `DeleteDppResponse`, and batch identifier lookup returns `ReadDppIdsResponse`. Registry
-registration returns `RegisterDppResponse`. These wrappers expose Python `snake_case` attributes
+registration returns `RegisterDppResponse`, and the registry's metadata lookups return a typed
+`RegistryRecord` (`registry_identifier`, `dpp_identifier`, `product_identifier`,
+`operator_identifier`, `repo_url`, `registered_at`, `last_updated_at`) or `None` when the registry
+answers `404`. These wrappers expose Python `snake_case` attributes
 while retaining the canonical JSON aliases. Alongside standard-defined operations, the repository
 and registry clients support selected non-standard endpoints as implementation-specific usability
 extensions.
@@ -95,9 +98,9 @@ extensions.
 | --- | --- | --- |
 | `create_dpp(dpp, representation=COMPRESSED)` | `POST /v1/dpps`; JSON-compatible DPP value | `CreateDppResponse` |
 | `read_dpp_by_id(dpp_id, representation=COMPRESSED, *, include_authorization=True)` | `GET /v1/dpps/{dpp_id}` | `DppApiResponse` |
-| `read_public_disclosure(dpp_id)` | `GET /demo/views/dpps/{dpp_id}` | Unwrapped JSON object |
-| `read_dpp_list()` | `GET /internal/dpps` | `DppApiResponse` (active IDs; required mode uses LIST grant) |
-| `read_dpp_events(dpp_id)` | `GET /internal/dpps/{dpp_id}/events` | `DppApiResponse` (required mode uses EVENTS_READ and ownership) |
+| `read_public_disclosure(dpp_id)` | `GET /v1/dpps/{dpp_id}`; always anonymous | Unwrapped `payload` JSON object |
+| `read_dpp_list()` | `GET /internal/dpps` | `DppApiResponse` (active IDs; secured mode uses LIST grant) |
+| `read_dpp_events(dpp_id)` | `GET /internal/dpps/{dpp_id}/events` | `DppApiResponse` (lifecycle event records with `eventId`, `dppId`, `versionNo`, `operationId`, `eventType`, `occurredAt`, `data`; secured mode uses EVENTS_READ and ownership) |
 | `read_dpp_by_product_id(product_id, representation=COMPRESSED)` | `GET /v1/dppsByProductId/{product_id}` | `DppApiResponse` |
 | `read_dpp_version_by_id_and_date(dpp_id, date, representation=COMPRESSED)` | `GET /v1/dppsByIdAndDate/{dpp_id}?date=...`; `date` must be timezone-aware | `DppApiResponse` |
 | `read_dpp_ids_by_product_ids(product_ids, limit=None, cursor=None)` | `POST /v1/dppsByProductIds`; `ReadDppIdsRequest` JSON | `ReadDppIdsResponse` |
@@ -106,9 +109,9 @@ extensions.
 | `read_data_element(dpp_id, element_id_path, representation=COMPRESSED)` | `GET /v1/dpps/{dpp_id}/elements/{element_id_path}` | `DppApiResponse` |
 | `update_data_element(dpp_id, element_id_path, data_element, representation=COMPRESSED)` | `PATCH /v1/dpps/{dpp_id}/elements/{element_id_path}`; JSON DataElement value | `DppApiResponse` |
 | `post_new_dpp_to_registry(request)` | `POST /v1/registerDPP`; `RegisterDppRequest` or JSON-compatible mapping | `RegisterDppResponse` |
-| `read_dpp_list()` (registry client) | `GET /internal/dpps` | `DppApiResponse` (registered DPP IDs in the mock registry) |
-| `read_dpp_by_registry_id(registry_id)` | `GET /internal/dpps/{registry_id}` | `DppApiResponse` (metadata-only mock-registry record) |
-| `read_dpp_by_dpp_id(dpp_id)` | `GET /internal/dpps/by-dpp-id/{dpp_id}` | `DppApiResponse` (metadata-only mock-registry record) |
+| `read_dpp_list()` (registry client) | `GET /internal/dpps` | `list[str]` (registered DPP IDs in the mock registry) |
+| `read_dpp_by_registry_id(registry_id)` | `GET /internal/dpps/{registry_id}` | `RegistryRecord` or `None` on 404 |
+| `read_dpp_by_dpp_id(dpp_id)` | `GET /internal/dpps/by-dpp-id/{dpp_id}` | `RegistryRecord` or `None` on 404 |
 
 `COMPRESSED` is the default. Pass `DppRepresentation.FULL` when you want to decode the result into
 a typed passport; see [Representation and wire behavior](#representation-and-wire-behavior).

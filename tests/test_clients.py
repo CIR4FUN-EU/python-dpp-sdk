@@ -308,11 +308,16 @@ def test_repository_operation_contracts(
     raw.close()
 
 
-def test_public_disclosure_returns_unwrapped_json_without_caller_auth() -> None:
+def test_public_disclosure_returns_unwrapped_payload_without_caller_auth() -> None:
     seen: list[httpx.Request] = []
     raw = httpx.Client(
         transport=transport_for(
-            body={"digitalProductPassportId": "d/1", "name": "Chair"}, seen=seen
+            body={
+                "statusCode": "Success",
+                "payload": {"disclosureVersion": "1", "data": {"nameplate": {"brand": "Chair"}}},
+                "message": [],
+            },
+            seen=seen,
         ),
         auth=StaticBearer("caller-owned-token"),
     )
@@ -320,9 +325,9 @@ def test_public_disclosure_returns_unwrapped_json_without_caller_auth() -> None:
     try:
         disclosure = repo.read_public_disclosure("d/1")
 
-        assert disclosure == {"digitalProductPassportId": "d/1", "name": "Chair"}
+        assert disclosure == {"disclosureVersion": "1", "data": {"nameplate": {"brand": "Chair"}}}
         assert seen[0].method == "GET"
-        assert str(seen[0].url) == "https://api.example/root/demo/views/dpps/d%2F1"
+        assert str(seen[0].url) == "https://api.example/root/v1/dpps/d%2F1"
         assert "authorization" not in seen[0].headers
     finally:
         raw.close()
@@ -377,8 +382,8 @@ def test_public_disclosure_keeps_http_errors_and_rejects_non_object_json() -> No
         repo.read_public_disclosure("missing")
     raw.close()
 
-    repo, raw = client_for(DppRepoClient, [])
-    with pytest.raises(DppMappingClientError, match="Public disclosure"):
+    repo, raw = client_for(DppRepoClient, {"statusCode": "Success", "payload": [], "message": []})
+    with pytest.raises(DppMappingClientError, match="payload"):
         repo.read_public_disclosure("not-an-object")
     raw.close()
 
@@ -411,16 +416,31 @@ def test_registry_operation_uses_canonical_request_and_response_fields() -> None
     raw.close()
 
 
-def test_registry_lookups_use_encoded_internal_routes_and_generic_responses() -> None:
+def test_registry_lookups_use_encoded_internal_routes_and_typed_records() -> None:
     seen: list[httpx.Request] = []
+    record = {
+        "registryIdentifier": "r/1",
+        "dppIdentifier": "d/1",
+        "productIdentifier": "p1",
+        "operatorIdentifier": "o1",
+        "repoUrl": "https://repo.example",
+        "registeredAt": "2026-01-01T00:00:00Z",
+        "lastUpdatedAt": "2026-01-02T00:00:00Z",
+    }
     registry, raw = client_for(
         DppRegistryClient,
-        {"statusCode": "Success", "payload": {"registryIdentifier": "r/1"}, "message": []},
+        {"statusCode": "Success", "payload": record, "message": []},
         seen=seen,
     )
     try:
-        assert registry.read_dpp_by_registry_id("r/1").payload == {"registryIdentifier": "r/1"}
-        assert registry.read_dpp_by_dpp_id("d/1").payload == {"registryIdentifier": "r/1"}
+        by_registry_id = registry.read_dpp_by_registry_id("r/1")
+        assert by_registry_id is not None
+        assert by_registry_id.registry_identifier == "r/1"
+        assert by_registry_id.repo_url == "https://repo.example"
+        assert by_registry_id.registered_at == datetime(2026, 1, 1, tzinfo=UTC)
+        by_dpp_id = registry.read_dpp_by_dpp_id("d/1")
+        assert by_dpp_id is not None
+        assert by_dpp_id.dpp_identifier == "d/1"
         assert [str(request.url) for request in seen] == [
             "https://api.example/root/internal/dpps/r%2F1",
             "https://api.example/root/internal/dpps/by-dpp-id/d%2F1",
@@ -429,13 +449,42 @@ def test_registry_lookups_use_encoded_internal_routes_and_generic_responses() ->
         raw.close()
 
 
-def test_registry_list_reads_generic_identifier_envelope() -> None:
+def test_registry_lookups_return_none_for_an_unknown_record() -> None:
+    registry, raw = client_for(
+        DppRegistryClient,
+        {"statusCode": "ClientErrorResourceNotFound", "message": []},
+        status=404,
+    )
+    try:
+        assert registry.read_dpp_by_registry_id("missing") is None
+        assert registry.read_dpp_by_dpp_id("missing") is None
+    finally:
+        raw.close()
+
+    registry, raw = client_for(DppRegistryClient, "gone", status=404)
+    try:
+        assert registry.read_dpp_by_registry_id("missing") is None
+    finally:
+        raw.close()
+
+
+def test_registry_list_returns_the_identifier_strings() -> None:
     registry, raw = client_for(
         DppRegistryClient,
         {"statusCode": "Success", "payload": ["d-1"], "message": []},
     )
     try:
-        assert registry.read_dpp_list().payload == ["d-1"]
+        assert registry.read_dpp_list() == ["d-1"]
+    finally:
+        raw.close()
+
+    registry, raw = client_for(
+        DppRegistryClient,
+        {"statusCode": "Success", "payload": [{"dppIdentifier": "d-1"}], "message": []},
+    )
+    try:
+        with pytest.raises(DppMappingClientError, match="payload"):
+            registry.read_dpp_list()
     finally:
         raw.close()
 
@@ -492,6 +541,7 @@ def test_registry_response_uses_only_the_canonical_registration_id() -> None:
     )
     response = registry.post_new_dpp_to_registry({"uniqueProductIdentifier": "p1"})
     assert response.registration_id is None
+    raw.close()
 
 
 def test_registry_204_empty_body_is_a_mapping_failure() -> None:
