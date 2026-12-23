@@ -32,6 +32,8 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-ra"
 markers = ["integration: opt-in tests against already-running mock services"]
+# A deprecation warning today is a broken build on the next major version of a dependency.
+filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 100

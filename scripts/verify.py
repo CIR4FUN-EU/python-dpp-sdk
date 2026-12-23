@@ -2,8 +2,9 @@
 
 Usage (from the repository root, inside the development environment):
 
-    python scripts/verify.py            # format, lint, types, unit tests, demo tests
-    python scripts/verify.py --list     # show the tiers without running them
+    python scripts/verify.py                     # every tier
+    python scripts/verify.py --list              # show the tiers without running them
+    python scripts/verify.py --only "secret scan"  # one tier, by name
 
 A tier whose tool is not installed prints ``skipped: <tier> (<reason>)`` and does not
 fail locally, so a partial environment still reports the checks it could run. On CI
@@ -17,6 +18,7 @@ are opt-in; see examples/mock-services-demo/ADVANCED_OPERATIONS.md.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -26,22 +28,54 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "examples" / "mock-services-demo"
 
+# Pinned to the same image the Java SDK scans with, so a finding means the same thing.
+GITLEAKS_IMAGE = "ghcr.io/gitleaks/gitleaks:v8.21.2"
+
 
 @dataclass(frozen=True)
 class Tier:
-    """One verification step: a name, the module it needs, and its arguments."""
+    """One verification step and the tool it needs before it can run."""
 
     name: str
-    module: str
-    arguments: tuple[str, ...]
+    command: tuple[str, ...]
+    module: str = ""
+    executable: str = ""
+
+    def resolved(self) -> list[str]:
+        if self.module:
+            return [sys.executable, "-m", self.module, *self.command]
+        return list(self.command)
+
+    def shown(self) -> str:
+        if self.module:
+            return f"python -m {self.module} {' '.join(self.command)}".rstrip()
+        return " ".join(self.command)
 
 
 TIERS: tuple[Tier, ...] = (
-    Tier("format", "ruff", ("format", "--check", ".")),
-    Tier("lint", "ruff", ("check", ".")),
-    Tier("types", "mypy", ()),
-    Tier("unit tests", "pytest", ()),
-    Tier("demo tests", "pytest", (str(DEMO.relative_to(ROOT)),)),
+    Tier("format", ("format", "--check", "."), module="ruff"),
+    Tier("lint", ("check", "."), module="ruff"),
+    Tier("types", (), module="mypy"),
+    Tier("unit tests", (), module="pytest"),
+    Tier("demo tests", (str(DEMO.relative_to(ROOT)),), module="pytest"),
+    Tier(
+        "secret scan",
+        (
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{ROOT}:/repo:ro",
+            GITLEAKS_IMAGE,
+            "dir",
+            "/repo",
+            "--config=/repo/.gitleaks.toml",
+            "--no-banner",
+            "--redact",
+            "--exit-code=3",
+        ),
+        executable="docker",
+    ),
 )
 
 
@@ -49,33 +83,55 @@ def _is_ci() -> bool:
     return os.environ.get("CI", "").strip().lower() in {"1", "true", "yes"}
 
 
-def _missing(module: str) -> bool:
+def _unavailable(tier: Tier) -> str:
+    """Return why the tier cannot run, or an empty string when it can."""
+    if tier.module:
+        probe = subprocess.run(  # noqa: S603
+            [sys.executable, "-c", f"import {tier.module}"],
+            cwd=ROOT,
+            capture_output=True,
+            check=False,
+        )
+        if probe.returncode != 0:
+            return f"{tier.module} is not installed; run python -m pip install -e '.[dev]'"
+        return ""
+    if not shutil.which(tier.executable):
+        return f"{tier.executable} is not on PATH"
     probe = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", f"import {module}"],
-        cwd=ROOT,
-        capture_output=True,
-        check=False,
+        [tier.executable, "version"], cwd=ROOT, capture_output=True, check=False
     )
-    return probe.returncode != 0
+    if probe.returncode != 0:
+        return f"{tier.executable} is installed but not usable here"
+    return ""
 
 
 def _run(tier: Tier) -> int:
-    command = [sys.executable, "-m", tier.module, *tier.arguments]
-    print(f"\n=== {tier.name}: {' '.join(command[1:])} ===", flush=True)
-    return subprocess.run(command, cwd=ROOT, check=False).returncode  # noqa: S603
+    print(f"\n=== {tier.name}: {tier.shown()} ===", flush=True)
+    return subprocess.run(tier.resolved(), cwd=ROOT, check=False).returncode  # noqa: S603
 
 
 def main(arguments: Sequence[str]) -> int:
     if "--list" in arguments:
         for tier in TIERS:
-            print(f"{tier.name}: python -m {tier.module} {' '.join(tier.arguments)}".rstrip())
+            print(f"{tier.name}: {tier.shown()}")
         return 0
+
+    selected = TIERS
+    if "--only" in arguments:
+        wanted = list(arguments)[list(arguments).index("--only") + 1 :]
+        if not wanted:
+            print("--only needs a tier name; see --list", file=sys.stderr)
+            return 2
+        selected = tuple(tier for tier in TIERS if tier.name == wanted[0])
+        if not selected:
+            print(f"unknown tier {wanted[0]!r}; see --list", file=sys.stderr)
+            return 2
 
     failed: list[str] = []
     skipped: list[str] = []
-    for tier in TIERS:
-        if _missing(tier.module):
-            reason = f"{tier.module} is not installed; run python -m pip install -e '.[dev]'"
+    for tier in selected:
+        reason = _unavailable(tier)
+        if reason:
             if _is_ci():
                 print(f"FAILED {tier.name}: {reason}")
                 failed.append(tier.name)

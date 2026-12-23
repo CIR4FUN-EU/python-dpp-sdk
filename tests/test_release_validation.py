@@ -254,13 +254,10 @@ def test_verify_runs_every_documented_tier() -> None:
         check=False,
     )
     assert listing.returncode == 0, listing.stderr
-    assert listing.stdout.splitlines() == [
-        "format: python -m ruff format --check .",
-        "lint: python -m ruff check .",
-        "types: python -m mypy",
-        "unit tests: python -m pytest",
-        "demo tests: python -m pytest examples/mock-services-demo",
-    ]
+    tiers = [line.split(":", 1)[0] for line in listing.stdout.splitlines()]
+    assert tiers == ["format", "lint", "types", "unit tests", "demo tests", "secret scan"]
+    assert "ruff format --check ." in listing.stdout
+    assert "gitleaks" in listing.stdout
 
 
 def test_release_workflow_requires_all_quality_gates_before_publish() -> None:

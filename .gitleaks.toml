@@ -1,0 +1,13 @@
+# Secret scan config, run by scripts/verify.py (see the "secret scan" tier) and by CI.
+# Mirrors the Java SDK's .gitleaks.toml so a finding means the same thing in both repositories.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Disposable local demo credentials and probe fixtures, never real secrets"
+paths = ['''guardrail-probes\.json''']
+regexes = [
+  # The bundled Keycloak realm publishes these; the demo stack is loopback-only and disposable.
+  '''demo-only-[a-z]+-secret''',
+  '''secret-(dpp|foreign)-[a-z]+''',
+]

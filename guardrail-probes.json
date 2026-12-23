@@ -3,7 +3,8 @@
   "limits": [
     "The per-file exception for tests/installed_wheel_integration.py is not probed: the runner never overwrites an existing file, and that rule is keyed to that exact path.",
     "Ruff sees static imports. A dynamic importlib.import_module(\"requests\") is invisible to TID251; mypy and review are the backstop.",
-    "Probes cover the rules added for the guardrail pass (TID251, T20, S101), not the pre-existing E/F/I/UP/B/SIM/N set."
+    "Probes cover the rules added for the guardrail pass (TID251, T20, S101), not the pre-existing E/F/I/UP/B/SIM/N set.",
+    "The secret-scan probes need Docker: without it the tier reports itself as skipped and the probe cannot prove anything."
   ],
   "probes": [
     {
@@ -73,6 +74,26 @@
       "name": "control: the demo console journey may print",
       "file": "examples/mock-services-demo/src/dpp_mock_services_demo/zz_probe.py",
       "content": "def report(value: str) -> None:\n    print(value)\n"
+    },
+    {
+      "name": "secret scan: a credential anywhere in the working tree",
+      "command": "python scripts/verify.py --only \"secret scan\"",
+      "file": "src/dpp_sdk/zz_probe_secret.py",
+      "content": "TOKEN = \"ghp_016C7E1Fc5A2b9D4e8F0a1B2c3D4e5F6a7B8\"\n",
+      "expect": "leaks found"
+    },
+    {
+      "name": "secret scan: also catches an untracked file outside the packages",
+      "command": "python scripts/verify.py --only \"secret scan\"",
+      "file": "zz_probe_secret.txt",
+      "content": "token: ghp_016C7E1Fc5A2b9D4e8F0a1B2c3D4e5F6a7B8\n",
+      "expect": "leaks found"
+    },
+    {
+      "name": "control: the disposable demo credentials are allowlisted",
+      "command": "python scripts/verify.py --only \"secret scan\"",
+      "file": "examples/zz_probe_secret.py",
+      "content": "READER_SECRET = \"demo-only-reader-secret\"\nEDITOR = \"secret-dpp-editor\"\n"
     }
   ]
 }

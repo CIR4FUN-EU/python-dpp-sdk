@@ -95,6 +95,8 @@ def validate_ci_workflow(workflow: str) -> list[str]:
     required = (
         'python -m pip install -e ".[dev,release]"',
         "python scripts/verify.py",
+        "python scripts/check_test_shrink.py",
+        "on:\n  push:\n",
     )
     errors = [marker for marker in required if marker not in workflow]
     separate = ("ruff check", "ruff format", "mypy", "pytest")

@@ -138,3 +138,5 @@ addopts = "-ra"
 markers = [
     "integration: opt-in live conformance tests against externally supplied endpoints",
 ]
+# A deprecation warning today is a broken build on the next major version of a dependency.
+filterwarnings = ["error"]

@@ -22,6 +22,12 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
   unit tests, demo tests) and is what CI runs; a test fails if CI gains a check that bypasses it.
 - `python scripts/probe.py guardrail-probes.json` proves each lint rule still rejects a real
   violation in every file group, and that the per-directory exemptions lift only their own rules.
+- A gitleaks secret scan over the whole working tree, pinned to the same image as the Java SDK,
+  as a `verify.py` tier that skips without Docker locally and fails the build on CI.
+- `scripts/check_test_shrink.py` fails a pull request whose test files lose lines while no shipped
+  source changes, unless the body carries a `Test-Reduction:` explanation.
+- Warnings now fail both test suites (`filterwarnings = ["error"]`), and CI builds every branch
+  push rather than two named branches.
 - Ruff now also enforces `T20`, `RUF`, `S`, `ASYNC`, `C4`, `PTH` and a `TID251` ban on `requests`,
   `aiohttp` and `urllib.request`, so the SDK keeps speaking HTTP only through `httpx`. The
   development extra installs `build`, which the packaging tests need.
