@@ -37,7 +37,7 @@ def _result(scenario_id: str, operation: Callable[[], str]) -> ScenarioResult:
     started = perf_counter()
     try:
         details = operation()
-    except Exception as exc:  # noqa: BLE001 - report live boundary errors by category
+    except Exception as exc:
         return ScenarioResult(
             scenario_id,
             _NAMES[scenario_id],

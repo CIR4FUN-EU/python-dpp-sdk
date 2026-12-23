@@ -457,7 +457,7 @@ def run_sdk_scenarios(
         started = perf_counter()
         try:
             outcome = scenario.run(identity, passport)
-        except Exception as exc:  # noqa: BLE001 - scenario boundary reports unexpected failures
+        except Exception as exc:
             results.append(
                 ScenarioResult(
                     scenario_id=scenario.scenario_id,

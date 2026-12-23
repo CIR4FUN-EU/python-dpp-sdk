@@ -28,14 +28,40 @@ python -m pytest
 
 ## Checks
 
-Run these before you open a pull request. CI runs the same commands on Python 3.11 and 3.12.
+One command runs every tier, cheapest first: format, lint, strict types, unit tests, demo tests.
+Run it before you open a pull request. CI runs this same command on Python 3.11 and 3.12, and a
+test fails if CI ever grows a check that bypasses it.
 
 ```bash
-python -m ruff check .
+python scripts/verify.py
+```
+
+`python scripts/verify.py --list` prints the tiers without running them. A tier whose tool is
+missing prints `skipped: <tier> (<reason>)` locally and fails the build on CI. Live mock-service
+runs stay outside this command; they are opt-in.
+
+The individual commands, when you want one tier on its own:
+
+```bash
 python -m ruff format --check .
+python -m ruff check .
 python -m mypy
 python -m pytest
+python -m pytest examples/mock-services-demo
 ```
+
+When a mistake recurs, add a rule, a type or a test rather than a line of prose. The lint rules
+live in `[tool.ruff.lint]` in `pyproject.toml` (and the matching block in
+`examples/mock-services-demo/pyproject.toml`, which a test keeps in step). After changing a rule,
+prove it still fires:
+
+```bash
+python scripts/probe.py guardrail-probes.json
+```
+
+That writes one deliberately violating file per rule and file group, checks that the rule rejects
+it with the expected message, confirms a legitimate control still passes, and deletes the files
+again. Its known limits are recorded in `guardrail-probes.json`.
 
 Focused test sets, all without running services (the clients tests use `httpx.MockTransport`):
 

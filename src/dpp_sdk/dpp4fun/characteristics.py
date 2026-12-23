@@ -1,6 +1,7 @@
 """The six source-specific D4.1 Characteristics profile variants."""
 
 from enum import StrEnum
+from typing import ClassVar
 
 from .typed_model import ProfiledAspect
 
@@ -22,7 +23,7 @@ class ChairCharacteristics(ProfiledAspect):
 class CribCharacteristics(ProfiledAspect):
     element_id = "characteristics"
     variant = Dpp4FunProductVariant.CRIB
-    field_aliases = {"mattressIncluded": "matelasIncluded"}
+    field_aliases: ClassVar[dict[str, str]] = {"mattressIncluded": "matelasIncluded"}
 
 
 class FabricCharacteristics(ProfiledAspect):

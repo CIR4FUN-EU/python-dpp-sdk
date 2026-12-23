@@ -598,7 +598,7 @@ class DppJsonCodec:
             self._check_definition(element_id, definition, previous, path)
         kind = definition.kind if definition else None
         if kind is not None:
-            assert definition is not None
+            assert definition is not None  # noqa: S101  # mypy narrowing, not validation
         retained_single_value = False
         value_type_missing = False
         if (
@@ -615,7 +615,7 @@ class DppJsonCodec:
                 )
             )
         elif kind is DataElementKind.SINGLE:
-            assert definition is not None
+            assert definition is not None  # noqa: S101  # mypy narrowing, not validation
             value_type_missing = True
             expanded = SingleValuedDataElement(
                 element_id=definition.element_id or element_id,

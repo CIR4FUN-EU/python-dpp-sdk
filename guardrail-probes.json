@@ -1,0 +1,78 @@
+{
+  "command": "python -m ruff check {file} --output-format concise",
+  "limits": [
+    "The per-file exception for tests/installed_wheel_integration.py is not probed: the runner never overwrites an existing file, and that rule is keyed to that exact path.",
+    "Ruff sees static imports. A dynamic importlib.import_module(\"requests\") is invisible to TID251; mypy and review are the backstop.",
+    "Probes cover the rules added for the guardrail pass (TID251, T20, S101), not the pre-existing E/F/I/UP/B/SIM/N set."
+  ],
+  "probes": [
+    {
+      "name": "TID251: banned HTTP client in the library",
+      "file": "src/dpp_sdk/zz_probe.py",
+      "content": "import requests\n\nvalue = requests\n",
+      "expect": "The SDK speaks HTTP only through httpx"
+    },
+    {
+      "name": "TID251: banned HTTP client in a nested library package (glob depth)",
+      "file": "src/dpp_sdk/clients/zz_probe.py",
+      "content": "import aiohttp\n\nvalue = aiohttp\n",
+      "expect": "The SDK speaks HTTP only through httpx"
+    },
+    {
+      "name": "TID251: from-import form of the banned module",
+      "file": "src/dpp_sdk/zz_probe.py",
+      "content": "from urllib.request import urlopen\n\nvalue = urlopen\n",
+      "expect": "Use dpp_sdk.clients._http instead of urllib"
+    },
+    {
+      "name": "TID251: still banned in the demo package, which has its own config",
+      "file": "examples/mock-services-demo/src/dpp_mock_services_demo/zz_probe.py",
+      "content": "import requests\n\nvalue = requests\n",
+      "expect": "The SDK speaks HTTP only through httpx"
+    },
+    {
+      "name": "TID251: banned even where S101/T201 are exempt (exception lifts only its own rules)",
+      "file": "examples/zz_probe.py",
+      "content": "import requests\n\nprint(requests)\nassert requests\n",
+      "expect": "`requests` is banned"
+    },
+    {
+      "name": "T201: print in library code",
+      "file": "src/dpp_sdk/zz_probe.py",
+      "content": "def report(value: str) -> None:\n    print(value)\n",
+      "expect": "T201"
+    },
+    {
+      "name": "T201: print in a test file",
+      "file": "tests/test_zz_probe.py",
+      "content": "def test_zz_probe() -> None:\n    print(\"evidence\")\n",
+      "expect": "T201"
+    },
+    {
+      "name": "S101: assert in library code",
+      "file": "src/dpp_sdk/zz_probe.py",
+      "content": "def narrow(value: str | None) -> str:\n    assert value is not None\n    return value\n",
+      "expect": "Use of `assert` detected"
+    },
+    {
+      "name": "control: the library may use httpx",
+      "file": "src/dpp_sdk/zz_probe.py",
+      "content": "import httpx\n\nvalue: httpx.Client | None = None\n"
+    },
+    {
+      "name": "control: tests may assert",
+      "file": "tests/test_zz_probe.py",
+      "content": "def test_zz_probe() -> None:\n    assert True\n"
+    },
+    {
+      "name": "control: runnable examples may print and assert",
+      "file": "examples/zz_probe.py",
+      "content": "value = \"demo\"\nassert value\nprint(value)\n"
+    },
+    {
+      "name": "control: the demo console journey may print",
+      "file": "examples/mock-services-demo/src/dpp_mock_services_demo/zz_probe.py",
+      "content": "def report(value: str) -> None:\n    print(value)\n"
+    }
+  ]
+}

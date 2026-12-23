@@ -18,6 +18,13 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
 - `RegistryRecord` in `dpp_sdk.clients`: one registry entry with `registry_identifier`,
   `dpp_identifier`, `product_identifier`, `operator_identifier`, `repo_url`, `registered_at` and
   `last_updated_at`.
+- `python scripts/verify.py` runs every check tier in one command (format, lint, strict types,
+  unit tests, demo tests) and is what CI runs; a test fails if CI gains a check that bypasses it.
+- `python scripts/probe.py guardrail-probes.json` proves each lint rule still rejects a real
+  violation in every file group, and that the per-directory exemptions lift only their own rules.
+- Ruff now also enforces `T20`, `RUF`, `S`, `ASYNC`, `C4`, `PTH` and a `TID251` ban on `requests`,
+  `aiohttp` and `urllib.request`, so the SDK keeps speaking HTTP only through `httpx`. The
+  development extra installs `build`, which the packaging tests need.
 
 ### Changed
 

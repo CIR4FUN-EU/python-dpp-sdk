@@ -33,7 +33,7 @@ class _RecordingServer(ThreadingHTTPServer):
 class _RecordingHandler(BaseHTTPRequestHandler):
     server: _RecordingServer
 
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+    def log_message(self, format: str, *args: object) -> None:
         return
 
     def _send_json(self, payload: Any, status: int = 200) -> None:
@@ -50,7 +50,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         self.server.records.append(item)
         return item
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         _, path = self._record()
         if path == "/health":
             self._send_json({"status": "UP"})
@@ -61,7 +61,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         else:
             self._send_json({"statusCode": "Success", "payload": {}})
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         _, path = self._record()
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length)
@@ -83,12 +83,12 @@ class _RecordingHandler(BaseHTTPRequestHandler):
                 {"statusCode": "SuccessCreated", "payload": {"registrationId": "registration-1"}}
             )
 
-    def do_PATCH(self) -> None:  # noqa: N802
+    def do_PATCH(self) -> None:
         self._record()
         length = int(self.headers.get("Content-Length", "0"))
         self._send_json({"statusCode": "Success", "payload": json.loads(self.rfile.read(length))})
 
-    def do_DELETE(self) -> None:  # noqa: N802
+    def do_DELETE(self) -> None:
         self._record()
         self._send_json({"statusCode": "SuccessNoContent", "payload": None})
 

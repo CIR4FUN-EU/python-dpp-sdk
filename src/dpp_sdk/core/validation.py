@@ -393,7 +393,7 @@ def _validate_elements(
             )
 
 
-_XSD_ALLOWED = frozenset(  # noqa: SIM905 - compact source-backed type table
+_XSD_ALLOWED = frozenset(
     """
 anySimpleType string boolean decimal float double duration dateTime time date gYearMonth gYear
 gMonthDay gDay gMonth hexBinary base64Binary anyURI integer nonPositiveInteger negativeInteger
@@ -401,13 +401,13 @@ long int short byte nonNegativeInteger unsignedLong unsignedInt unsignedShort un
 positiveInteger
 """.split()  # noqa: SIM905
 )
-_XSD_PROHIBITED = frozenset(  # noqa: SIM905 - compact source-backed type table
+_XSD_PROHIBITED = frozenset(
     """
 ENTITIES IDREFS NMTOKENS normalizedString token language NMTOKEN Name NCName ID IDREF ENTITY
 NOTATION QName
 """.split()  # noqa: SIM905
 )
-_LANGUAGE_CODES = frozenset(  # noqa: SIM905 - compact pinned ISO code table
+_LANGUAGE_CODES = frozenset(
     """
 aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy
 da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy
@@ -417,7 +417,7 @@ pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw
 tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu
 """.split()  # noqa: SIM905
 )
-_COUNTRY_CODES = frozenset(  # noqa: SIM905 - compact pinned ISO code table
+_COUNTRY_CODES = frozenset(
     """
 AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS
 BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE
@@ -441,7 +441,7 @@ def _datatype(value: str) -> str:
 
 
 def _media_type_valid(value: str) -> bool:
-    token = r"[A-Za-z0-9!#$%&'*+.^_`|~-]+"
+    token = r"[A-Za-z0-9!#$%&'*+.^_`|~-]+"  # noqa: S105  # RFC 9110 token pattern, not a credential
     match = re.fullmatch(rf"({token})/({token})(.*)", value)
     if match is None or len(match[1]) > 127 or len(match[2]) > 127:
         return False
@@ -602,7 +602,7 @@ def _value_failure(datatype: str, value: Any) -> tuple[str, str] | None:
             "unsignedByte": (0, 255),
         }
         lower, upper = bounds.get(name, (None, None))
-        if lower is not None and number < lower or upper is not None and number > upper:
+        if (lower is not None and number < lower) or (upper is not None and number > upper):
             return "VALUE_FORMAT_INVALID", f"value is outside the {name} integer range"
         return None
     elif name == "date":
@@ -987,7 +987,7 @@ def _granularity_issue(
 def _gs1_product(identifier: str | None, granularity: Granularity | None) -> list[ValidationIssue]:
     path = "header.uniqueProductIdentifier"
     parsed = None if identifier is None else _identifier_url(identifier, ("https",))
-    if parsed is None or parsed[2] is not None and not _valid_gs1_query(parsed[2]):
+    if parsed is None or (parsed[2] is not None and not _valid_gs1_query(parsed[2])):
         return [
             ValidationIssue(
                 path,
@@ -1041,8 +1041,7 @@ def _gs1_product(identifier: str | None, granularity: Granularity | None) -> lis
             rank < 0
             or rank <= previous
             or ai in seen
-            or ai == "235"
-            and qualifiers
+            or (ai == "235" and qualifiers)
             or not _xchar_value(raw, 28 if ai == "235" else 20)
         ):
             return [
@@ -1222,7 +1221,7 @@ class IdentifierValidator:
                 )
                 authority = identifier[:authority_end]
                 port = re.search(r":([0-9]+)$", authority)
-                if not explicit_authority and port is not None or scheme is None:
+                if (not explicit_authority and port is not None) or scheme is None:
                     normalized = "https://" + identifier
                 else:
                     normalized = identifier

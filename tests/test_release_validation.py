@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RELEASE_CHECKS = ROOT / "scripts" / "release_checks.py"
 RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 MOCK_SERVICES_WORKFLOW = ROOT / ".github" / "workflows" / "mock-services-demo.yml"
+CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+VERIFY_SCRIPT = ROOT / "scripts" / "verify.py"
 
 
 def _release_checks():
@@ -228,6 +230,37 @@ def test_0_6_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     assert "env/0.5.1.env" in workflow
     assert 'Homepage = "https://github.com/CIR4FUN-EU/python-dpp-sdk"' in project
     assert 'Issues = "https://github.com/CIR4FUN-EU/python-dpp-sdk/issues"' in project
+
+
+def test_ci_gates_on_the_single_verify_command() -> None:
+    """CI must run scripts/verify.py, not its own drifting subset of the checks."""
+    errors = _release_checks().validate_ci_workflow(CI_WORKFLOW.read_text(encoding="utf-8"))
+    assert errors == []
+
+
+def test_ci_workflow_validator_rejects_a_check_that_bypasses_verify() -> None:
+    bypassing = CI_WORKFLOW.read_text(encoding="utf-8") + "\n      - run: mypy\n"
+    errors = _release_checks().validate_ci_workflow(bypassing)
+    assert "check outside scripts/verify.py: mypy" in errors
+
+
+def test_verify_runs_every_documented_tier() -> None:
+    """The tiers CONTRIBUTING promises are the tiers the command runs."""
+    listing = subprocess.run(
+        [sys.executable, str(VERIFY_SCRIPT), "--list"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert listing.returncode == 0, listing.stderr
+    assert listing.stdout.splitlines() == [
+        "format: python -m ruff format --check .",
+        "lint: python -m ruff check .",
+        "types: python -m mypy",
+        "unit tests: python -m pytest",
+        "demo tests: python -m pytest examples/mock-services-demo",
+    ]
 
 
 def test_release_workflow_requires_all_quality_gates_before_publish() -> None:

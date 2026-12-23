@@ -39,4 +39,14 @@ src = ["src", "tests"]
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "N"]
+select = ["E", "F", "I", "UP", "B", "SIM", "N", "T20", "RUF", "S", "ASYNC", "C4", "PTH", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"requests".msg = "The SDK speaks HTTP only through httpx. Callers pass their own httpx.Client to DppRepoClient/DppRegistryClient."
+"aiohttp".msg = "The SDK speaks HTTP only through httpx. Callers pass their own httpx.Client to DppRepoClient/DppRegistryClient."
+"urllib.request".msg = "The SDK speaks HTTP only through httpx. Use dpp_sdk.clients._http instead of urllib."
+
+[tool.ruff.lint.per-file-ignores]
+# The demo is a console journey: it prints, holds disposable demo secrets and drives Docker Compose.
+"src/**" = ["S101", "S105", "S106", "S603", "S607", "T201"]
+"tests/**" = ["S101", "S102", "S105", "S106", "S603", "S607", "T201"]

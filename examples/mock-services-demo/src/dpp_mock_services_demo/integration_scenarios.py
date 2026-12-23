@@ -101,7 +101,7 @@ def _step(
     try:
         response, proof = action()
         status = "PASS"
-    except Exception as exc:  # noqa: BLE001 - preserve each operation failure in report
+    except Exception as exc:
         response = {"error": f"{type(exc).__name__}: {exc}"}
         proof = {"proof": "operation failed"}
         status = "FAIL"
@@ -373,7 +373,7 @@ def run_integration_scenarios(
                 context = replace(
                     context, repository_cleanup="deleted", post_delete_result="DELETE succeeded"
                 )
-            except Exception as exc:  # noqa: BLE001 - cleanup errors are report evidence
+            except Exception as exc:
                 context = replace(context, repository_cleanup="delete_failed")
                 warnings.append(f"repository cleanup failed: {type(exc).__name__}: {exc}")
         if repo_owned:

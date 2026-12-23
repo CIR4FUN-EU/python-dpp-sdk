@@ -29,7 +29,7 @@ def _result(scenario_id: str, name: str, operation: Callable[[], str]) -> Scenar
     started = perf_counter()
     try:
         details = operation()
-    except Exception as exc:  # noqa: BLE001 - report unexpected categories at this boundary
+    except Exception as exc:
         return ScenarioResult(
             scenario_id,
             name,

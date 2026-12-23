@@ -92,7 +92,7 @@ def _result(scenario_id: str, operation: Callable[[], str]) -> ScenarioResult:
     try:
         details = operation()
         status = ScenarioStatus.PASSED
-    except Exception as exc:  # noqa: BLE001 - capture unexpected live operation failures
+    except Exception as exc:
         details = f"{type(exc).__name__}: {exc}"
         status = ScenarioStatus.FAILED
     return ScenarioResult(
@@ -273,7 +273,7 @@ def run_repository_scenarios(
         if active:
             try:
                 repo.delete_dpp_by_id(dpp_id)
-            except Exception as exc:  # noqa: BLE001 - retain cleanup diagnostic
+            except Exception as exc:
                 cleanup_warnings.append(f"repository cleanup failed: {type(exc).__name__}: {exc}")
         if owned:
             repo.close()

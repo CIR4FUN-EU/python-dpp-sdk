@@ -90,6 +90,22 @@ def validate_release_workflow(workflow: str) -> list[str]:
     return errors
 
 
+def validate_ci_workflow(workflow: str) -> list[str]:
+    """Check that CI gates on the one verify command, without PyYAML."""
+    required = (
+        'python -m pip install -e ".[dev,release]"',
+        "python scripts/verify.py",
+    )
+    errors = [marker for marker in required if marker not in workflow]
+    separate = ("ruff check", "ruff format", "mypy", "pytest")
+    errors += [
+        f"check outside scripts/verify.py: {marker}"
+        for marker in separate
+        if re.search(rf"^\s*(?:-\s*)?run:.*\b{re.escape(marker)}\b", workflow, re.MULTILINE)
+    ]
+    return errors
+
+
 def _package_version() -> str:
     source = Path(__file__).parents[1] / "src" / "dpp_sdk" / "__init__.py"
     match = re.search(

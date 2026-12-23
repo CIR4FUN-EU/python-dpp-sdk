@@ -476,7 +476,7 @@ def _check_count(
         return
     minimum = occurrence.get("min") or 0
     maximum = occurrence.get("max")
-    if count < minimum or maximum is not None and count > maximum:
+    if count < minimum or (maximum is not None and count > maximum):
         issues.append(
             _issue(
                 path,
