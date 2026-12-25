@@ -40,8 +40,8 @@ def test_compose_matches_mock_postgres_topology_with_public_api_images() -> None
     assert "dpp-registry-db-data:/var/lib/postgresql/data" in text
     assert "dpp-repo-db-data:" in text
     assert "dpp-registry-db-data:" in text
-    assert "${DPP_REPO_IMAGE:-ghcr.io/cir4fun-eu/dpp-repo-api:" in text
-    assert "${DPP_REGISTRY_IMAGE:-ghcr.io/cir4fun-eu/dpp-registry-api:" in text
+    assert "${DPP_REPO_IMAGE:-ghcr.io/cir4fun-eu/dpp-repo-api:latest}" in text
+    assert "${DPP_REGISTRY_IMAGE:-ghcr.io/cir4fun-eu/dpp-registry-api:latest}" in text
     assert '"127.0.0.1:${MOCK_REPO_PORT:-8080}:${MOCK_REPO_PORT:-8080}"' in text
     assert '"127.0.0.1:${MOCK_REGISTRY_PORT:-8081}:${MOCK_REGISTRY_PORT:-8081}"' in text
     assert '"127.0.0.1:${MOCK_REPO_POSTGRES_PORT:-5433}:5432"' in text
@@ -70,6 +70,8 @@ def test_compose_selects_local_open_mode_for_required_default_images() -> None:
     assert "SPRING_PROFILES_ACTIVE: demo-open" in repository
     assert "DPP_REPO_SECURITY_MODE: demo-open" in repository
     assert "DPP_REPO_BIND_ADDRESS: 0.0.0.0" in repository
+    registry = text.split("\n  dpp-registry-api:\n", 1)[1]
+    assert "DPP_REGISTRY_BIND_ADDRESS: 0.0.0.0" in registry
 
 
 def test_pinned_profile_uses_approved_tag_plus_digest_references() -> None:

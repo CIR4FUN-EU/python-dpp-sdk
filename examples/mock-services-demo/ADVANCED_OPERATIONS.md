@@ -62,18 +62,20 @@ The example uses 28080 and 28081; replace them with any free port numbers.
 
 ## Other service versions
 
-By default, the images set in [compose.yaml](compose.yaml) are used. To run against another
-service version, set `$envFile` (PowerShell) or `env_file` (Bash) to one of the profiles in the
-`env/` folder. Each file name states the version. The `pinned.env` profile pins exact image digests.
-A missing profile file is reported as an error; nothing else is used silently in its place.
+Every stack here runs images published by the Java SDK to `ghcr.io/cir4fun-eu`; nothing is built
+locally. [compose.yaml](compose.yaml) defaults to the `latest` tag, so always pass
+`--pull always`: `latest` moves, and a local copy of it goes stale without saying so.
+
+To run against a fixed version instead, set `$envFile` (PowerShell) or `env_file` (Bash) to one of
+the profiles in the `env/` folder. Each file name states the version. The `pinned.env` profile pins
+exact image digests. A missing profile file is reported as an error; nothing else is used silently
+in its place.
 Keeping a profile in the repository does not guarantee that its images are publicly pullable.
 
-For a locally built pair, follow `deploy/README.md` in the matching
-[Java SDK checkout](https://github.com/CIR4FUN-EU/java-dpp-sdk). Set `DPP_REPO_IMAGE` and
-`DPP_REGISTRY_IMAGE` in the Python demo environment file to the exact local image names,
-including tags. Start the Python Compose stack with `up -d --wait --pull never` once all
-images, including PostgreSQL 16, are present locally. Use the Java secure stack for the
-[secured-mode journey](README.md#optional-secured-mode-security-journey).
+A tag that exists in the registry is the only requirement; `docker compose --env-file <profile>
+config --images` prints what a profile resolves to before anything starts. Note that an ignored
+local `.env` takes precedence over the compose defaults, which is why
+[`scripts/integration_test.py`](../../scripts/integration_test.py) generates its own profile.
 
 ## Optional PowerShell lifecycle helper
 

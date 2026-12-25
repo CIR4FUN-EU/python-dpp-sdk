@@ -93,11 +93,11 @@ To see the client calls and the cleanup order, read the commented
 
 The `security` command is separate from the SDK-only, legacy, and maintained mock-service flows.
 It targets only loopback HTTP endpoints and stops if an anonymous complete read succeeds, so the
-published unsecured mock image cannot satisfy this journey. Follow `deploy/README.md` in the
-matching [Java SDK checkout](https://github.com/CIR4FUN-EU/java-dpp-sdk) to package both services
-with JDK 17. Under **Build from source**, select `configs/cir4fun-secure.env` and keep
-`configs/local-images.env` to run the checkout images. Return to the Python repository root
-and install the matching local SDK and demo.
+published demo-open stack cannot satisfy this journey. Secured mode needs an identity provider
+and an access policy, which this demo does not carry: start the Java SDK's `deploy/compose.yaml`
+with the `cir4fun-secure` preset, which runs the same published images plus a local Keycloak. See
+`deploy/README.md` in the [Java SDK](https://github.com/CIR4FUN-EU/java-dpp-sdk). Then install the
+SDK and demo from this repository.
 
 ```powershell
 python -m pip install -e . -e .\examples\mock-services-demo

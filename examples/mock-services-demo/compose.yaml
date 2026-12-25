@@ -32,7 +32,9 @@ services:
       retries: 5
 
   dpp-repo-api:
-    image: ${DPP_REPO_IMAGE:-ghcr.io/cir4fun-eu/dpp-repo-api:0.7.0}
+    # Tracks the newest image published by the Java SDK. Use `--pull always` so a run
+    # cannot silently reuse a stale local copy; pin a version with the env/ profiles.
+    image: ${DPP_REPO_IMAGE:-ghcr.io/cir4fun-eu/dpp-repo-api:latest}
     depends_on:
       dpp-repo-db:
         condition: service_healthy
@@ -50,7 +52,7 @@ services:
       - "127.0.0.1:${MOCK_REPO_PORT:-8080}:${MOCK_REPO_PORT:-8080}"
 
   dpp-registry-api:
-    image: ${DPP_REGISTRY_IMAGE:-ghcr.io/cir4fun-eu/dpp-registry-api:0.7.0}
+    image: ${DPP_REGISTRY_IMAGE:-ghcr.io/cir4fun-eu/dpp-registry-api:latest}
     depends_on:
       dpp-repo-api:
         condition: service_started
@@ -61,6 +63,9 @@ services:
       DPP_REPO_PORT: ${DPP_REPO_PORT:-8080}
       MOCK_REGISTRY_PORT: ${MOCK_REGISTRY_PORT:-8081}
       DPP_REGISTRY_PORT: ${DPP_REGISTRY_PORT:-8081}
+      # Without this the newer images bind the registry to the container's loopback only,
+      # so the published port answers nothing. The Java deploy/compose.yaml sets it too.
+      DPP_REGISTRY_BIND_ADDRESS: 0.0.0.0
       DPP_REGISTRY_BACKEND: postgres
       DEMO_REPO_VERIFICATION_BASE_URL: http://dpp-repo-api:${MOCK_REPO_PORT:-8080}
       SPRING_DATASOURCE_URL: jdbc:postgresql://dpp-registry-db:5432/${MOCK_REGISTRY_POSTGRES_DB:-dpp_registry}

@@ -80,7 +80,17 @@ Focused test sets, all without running services (the clients tests use `httpx.Mo
 | HTTP clients | `python -m pytest tests/test_clients.py tests/test_end_to_end.py` |
 | Documentation | `python -m pytest tests/test_documentation.py tests/test_readme_examples.py` |
 
-Live tests against running services are opt-in; see
+Live tests against running services are opt-in and need Docker. One command pulls the newest
+images published by the Java SDK, starts the repository and registry, runs both live suites
+against them and tears the stack down again:
+
+```bash
+python scripts/integration_test.py
+```
+
+`--tag <version>` runs a published release instead of `latest`, `--keep` leaves the stack up, and
+`--no-start` targets a stack that is already running. Nothing is built locally. For the
+secured-mode journey and other profiles, see
 [ADVANCED_OPERATIONS.md](examples/mock-services-demo/ADVANCED_OPERATIONS.md).
 
 ## Documentation

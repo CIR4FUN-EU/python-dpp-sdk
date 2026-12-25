@@ -219,8 +219,9 @@ def test_0_6_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     assert "unpublished" not in changelog.lower()
     assert "release candidate" not in changelog.lower()
     assert f'dependencies = ["dpp-sdk=={package_version}", "httpx>=0.27"]' in demo_pyproject
-    assert "dpp-repo-api:0.7.0" in demo_compose
-    assert "dpp-registry-api:0.7.0" in demo_compose
+    # The demo tracks the newest images the Java SDK publishes; integration runs pull them.
+    assert "dpp-repo-api:latest" in demo_compose
+    assert "dpp-registry-api:latest" in demo_compose
     assert "dpp-sdk==0.4.0" not in demo_readme
     assert "manifest unknown" not in demo_readme.lower()
     assert "remains unverified" not in demo_readme.lower()
