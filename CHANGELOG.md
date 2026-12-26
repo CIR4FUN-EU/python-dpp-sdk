@@ -13,20 +13,33 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
   `list[str]`. All three returned `DppApiResponse` before. This follows the Java client's typed
   registry lookups; the JSON is unchanged.
 
+### Removed
+
+- Removed the `dpp-sdk-mock-services-demo` example package. Its live contract scenarios are now
+  plain pytest under `tests/integration/`, covering the repository routes, the registry's
+  registration and typed lookups, and EN 18239 field-level authorization; the service definition
+  moved to `deploy/compose.yaml`. Replace `python -m dpp_mock_services_demo …` with
+  `python scripts/integration_test.py`, which starts the services from the images the Java SDK
+  publishes, runs the suites and stops them again. `examples/consumer_lifecycle.py` is unchanged.
+
 ### Added
 
+- `python scripts/integration_test.py` runs the live suites against the published Java SDK images,
+  `--secured` adds the authorization contract with a local identity provider, and `--all` runs
+  both. The secured run fetches the Java SDK's own deployment files rather than keeping copies
+  here, and `deploy/compose.yaml` tracks the `latest` published tag.
 - `RegistryRecord` in `dpp_sdk.clients`: one registry entry with `registry_identifier`,
   `dpp_identifier`, `product_identifier`, `operator_identifier`, `repo_url`, `registered_at` and
   `last_updated_at`.
 - `python scripts/verify.py` runs every check tier in one command (format, lint, strict types,
-  unit tests, demo tests) and is what CI runs; a test fails if CI gains a check that bypasses it.
+  unit tests, secret scan) and is what CI runs; a test fails if CI gains a check that bypasses it.
 - `python scripts/probe.py guardrail-probes.json` proves each lint rule still rejects a real
   violation in every file group, and that the per-directory exemptions lift only their own rules.
 - A gitleaks secret scan over the whole working tree, pinned to the same image as the Java SDK,
   as a `verify.py` tier that skips without Docker locally and fails the build on CI.
 - `scripts/check_test_shrink.py` fails a pull request whose test files lose lines while no shipped
   source changes, unless the body carries a `Test-Reduction:` explanation.
-- Warnings now fail both test suites (`filterwarnings = ["error"]`), and CI builds every branch
+- Warnings now fail the test suite (`filterwarnings = ["error"]`), and CI builds every branch
   push rather than two named branches.
 - Ruff now also enforces `T20`, `RUF`, `S`, `ASYNC`, `C4`, `PTH` and a `TID251` ban on `requests`,
   `aiohttp` and `urllib.request`, so the SDK keeps speaking HTTP only through `httpx`. The
@@ -37,8 +50,8 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
 - `DppRepoClient.read_public_disclosure()` now reads the allowlisted public disclosure anonymously
   from `GET /v1/dpps/{dpp_id}` and returns the unwrapped envelope payload. The Java Repository
   removed the `/demo/views/dpps/{dppId}` compatibility route.
-- The optional mock-services-demo `security` command expects the anonymous canonical read to answer
-  with the public projection instead of `401`, matching the Java secured-mode behavior.
+- In secured mode the anonymous canonical read answers with the allowlisted public projection
+  instead of `401`, and the live authorization tests assert that.
 - Documentation calls the Java Repository's authenticated mode `secured`, following the Java SDK's
   rename of the former `required` mode. The configuration value is `DPP_REPO_SECURITY_MODE=secured`.
 
