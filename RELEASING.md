@@ -10,12 +10,10 @@ The SDK version appears in these places only. Update all of them together:
 - `src/dpp_sdk/__init__.py` (`__version__`, the single source for the package build)
 - `CHANGELOG.md` (move `[Unreleased]` entries under the new version, add the release date, and
   add a compare link for the new version at the bottom)
-- `examples/mock-services-demo/pyproject.toml` (the `dpp-sdk==` pin)
-- `.github/workflows/mock-services-demo.yml` (the `dpp_sdk-<version>-py3-none-any.whl` file name)
 - `tests/test_release_validation.py` (the expected package version)
 
-The example Java service version appears only in `examples/mock-services-demo/compose.yaml` and
-`examples/mock-services-demo/.env.example` (the image tags).
+The Java service images are not pinned to a version: `deploy/compose.yaml` tracks the `latest`
+tag the Java SDK publishes.
 
 The README and guides deliberately contain no version numbers, and a test enforces this.
 

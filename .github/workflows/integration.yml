@@ -1,0 +1,49 @@
+name: Live integration
+
+# Starts the services from the images the Java SDK publishes and runs the live contract
+# tests against them. Manual, because it pulls container images and takes minutes; the
+# per-push CI workflow runs everything that needs no services.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published image tag
+        required: true
+        default: latest
+        type: string
+      phase:
+        description: Which tiers to run
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - open
+          - secured
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the package and its development tools
+        run: python -m pip install -e ".[dev]"
+
+      - name: Run the live contract tests
+        run: |
+          case "${{ inputs.phase }}" in
+            all) phase=--all ;;
+            secured) phase=--secured ;;
+            *) phase= ;;
+          esac
+          python scripts/integration_test.py --tag "${{ inputs.tag }}" $phase

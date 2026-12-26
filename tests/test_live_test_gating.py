@@ -15,7 +15,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 SDK_ROOT = Path(__file__).resolve().parents[1]
-DEMO_ROOT = SDK_ROOT / "examples" / "mock-services-demo"
 _SERVICE_ENVIRONMENT_KEYS = (
     "DPP_REPO_BASE_URL",
     "DPP_REGISTRY_BASE_URL",
@@ -222,10 +221,10 @@ def test_live_marker_remains_discoverable_and_controlled_client_tests_need_no_se
     assert controlled_clients.returncode == 0, controlled_clients.stdout + controlled_clients.stderr
 
 
-def test_nested_demo_live_tests_remain_opt_in_without_services() -> None:
+def test_live_contract_tests_remain_opt_in_without_services() -> None:
     result = _pytest(
-        ["tests/test_mock_services_integration.py"],
-        cwd=DEMO_ROOT,
+        ["tests/integration"],
+        cwd=SDK_ROOT,
         env=_environment(),
     )
 

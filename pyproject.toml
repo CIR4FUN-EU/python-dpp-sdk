@@ -70,7 +70,6 @@ include = [
     "examples/consumer_lifecycle.py",
 ]
 exclude = [
-    "examples/mock-services-demo",
     "**/.venv/**",
     "**/venv/**",
     "**/*-venv/**",

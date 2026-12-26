@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
-import tomllib
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "examples" / "mock-services-demo"
 
 
 def _shrink_check() -> Any:
@@ -19,24 +17,6 @@ def _shrink_check() -> Any:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def _ruff_lint(pyproject: Path) -> dict[str, Any]:
-    with pyproject.open("rb") as handle:
-        return tomllib.load(handle)["tool"]["ruff"]["lint"]
-
-
-def test_demo_package_enforces_the_same_ruff_rules_as_the_sdk() -> None:
-    """The demo ships its own pyproject, so its rule set has to be kept in step by hand.
-
-    Only ``per-file-ignores`` may differ: the demo is a console journey that prints,
-    holds disposable demo secrets and drives Docker Compose.
-    """
-    sdk = _ruff_lint(ROOT / "pyproject.toml")
-    demo = _ruff_lint(DEMO / "pyproject.toml")
-
-    assert demo["select"] == sdk["select"]
-    assert demo["flake8-tidy-imports"] == sdk["flake8-tidy-imports"]
 
 
 def test_unexplained_loss_of_test_lines_is_rejected() -> None:
@@ -55,7 +35,7 @@ def test_shrinking_tests_pass_with_a_source_change_or_an_explanation() -> None:
 
     assert check.verdict(shrink + "5\t1\tsrc/dpp_sdk/clients/repo.py\n", explanation="") == ""
     assert check.verdict(shrink, explanation="Test-Reduction: moved to test_guardrails.py") == ""
-    assert check.verdict(shrink + "1\t0\texamples/mock-services-demo/src/x.py\n", "") == ""
+    assert check.verdict(shrink + "1\t0\tsrc/dpp_sdk/clients/registry.py\n", "") == ""
 
 
 def test_growing_or_unrelated_changes_are_not_flagged() -> None:
@@ -66,8 +46,8 @@ def test_growing_or_unrelated_changes_are_not_flagged() -> None:
     assert check.verdict("-\t-\ttests/fixtures/image.png\n", explanation="") == ""
 
 
-def test_the_demo_packages_tests_count_as_tests() -> None:
+def test_nested_test_directories_count_as_tests() -> None:
     check = _shrink_check()
-    numstat = "0\t12\texamples/mock-services-demo/tests/test_cli.py\n"
+    numstat = "0\t12\ttests/integration/test_registry_contract.py\n"
 
-    assert "test_cli.py: -12 lines" in check.verdict(numstat, explanation="")
+    assert "test_registry_contract.py: -12 lines" in check.verdict(numstat, explanation="")

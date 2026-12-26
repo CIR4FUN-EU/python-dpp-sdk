@@ -1,4 +1,8 @@
-"""Deterministic typed DPP4Fun demo fixtures with run-scoped identifiers."""
+"""Typed DPP4Fun passports for the live contract tests, with run-scoped identifiers.
+
+Every live test needs its own identifiers so parallel or repeated runs never collide on
+the same repository record.
+"""
 
 from __future__ import annotations
 
@@ -70,7 +74,7 @@ def _profile_collection(path: str, **values: object) -> DataElementCollection:
 
 @dataclass(frozen=True)
 class DemoIdentity:
-    """Run-scoped identifiers used by SDK and live scenarios."""
+    """Run-scoped identifiers for one live test run."""
 
     run_id: UUID
     dpp_id: UUID
@@ -89,7 +93,7 @@ class DemoIdentity:
 
 
 def new_demo_identity() -> DemoIdentity:
-    """Create a new identity suitable for repeated disposable demo runs."""
+    """Create identifiers for a disposable live run."""
 
     return DemoIdentity.from_run_id(uuid4())
 
@@ -106,8 +110,8 @@ def _header(identity: DemoIdentity) -> DppHeader:
     )
 
 
-def build_minimal_fixture(identity: DemoIdentity) -> Dpp4Fun:
-    """Build the smallest current typed furniture passport for the demo."""
+def build_minimal_passport(identity: DemoIdentity) -> Dpp4Fun:
+    """Build the smallest valid typed furniture passport."""
 
     return Dpp4Fun.create(
         _header(identity),
@@ -116,7 +120,7 @@ def build_minimal_fixture(identity: DemoIdentity) -> Dpp4Fun:
     )
 
 
-def build_complete_fixture(identity: DemoIdentity) -> Dpp4Fun:
+def build_complete_passport(identity: DemoIdentity) -> Dpp4Fun:
     """Build all 19 general aspects plus typed repeated, multilingual, unit, and record data."""
 
     materials = (

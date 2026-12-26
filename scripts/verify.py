@@ -2,8 +2,8 @@
 
 Usage (from the repository root, inside the development environment):
 
-    python scripts/verify.py                     # every tier
-    python scripts/verify.py --list              # show the tiers without running them
+    python scripts/verify.py                       # every tier
+    python scripts/verify.py --list                # show the tiers without running them
     python scripts/verify.py --only "secret scan"  # one tier, by name
 
 A tier whose tool is not installed prints ``skipped: <tier> (<reason>)`` and does not
@@ -11,8 +11,9 @@ fail locally, so a partial environment still reports the checks it could run. On
 (``CI=true``) a tier that cannot run fails the build instead: a green result that
 silently skipped a tier is a false green.
 
-Slow or environment-dependent suites stay out of this command. Live mock-service runs
-are opt-in; see examples/mock-services-demo/ADVANCED_OPERATIONS.md.
+Slow or environment-dependent suites stay out of this command: the tests under
+tests/integration/ skip unless --run-mock-services is passed. Run them with
+``python scripts/integration_test.py``, which starts the services they need.
 """
 
 from __future__ import annotations
@@ -26,7 +27,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEMO = ROOT / "examples" / "mock-services-demo"
 
 # Pinned to the same image the Java SDK scans with, so a finding means the same thing.
 GITLEAKS_IMAGE = "ghcr.io/gitleaks/gitleaks:v8.21.2"
@@ -57,7 +57,6 @@ TIERS: tuple[Tier, ...] = (
     Tier("lint", ("check", "."), module="ruff"),
     Tier("types", (), module="mypy"),
     Tier("unit tests", (), module="pytest"),
-    Tier("demo tests", (str(DEMO.relative_to(ROOT)),), module="pytest"),
     Tier(
         "secret scan",
         (

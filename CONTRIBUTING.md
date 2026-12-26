@@ -55,13 +55,10 @@ python -m ruff format --check .
 python -m ruff check .
 python -m mypy
 python -m pytest
-python -m pytest examples/mock-services-demo
 ```
 
 When a mistake recurs, add a rule, a type or a test rather than a line of prose. The lint rules
-live in `[tool.ruff.lint]` in `pyproject.toml` (and the matching block in
-`examples/mock-services-demo/pyproject.toml`, which a test keeps in step). After changing a rule,
-prove it still fires:
+live in `[tool.ruff.lint]` in `pyproject.toml` (After changing a rule, prove it still fires:
 
 ```bash
 python scripts/probe.py guardrail-probes.json
@@ -88,10 +85,24 @@ against them and tears the stack down again:
 python scripts/integration_test.py
 ```
 
-`--tag <version>` runs a published release instead of `latest`, `--keep` leaves the stack up, and
-`--no-start` targets a stack that is already running. Nothing is built locally. For the
-secured-mode journey and other profiles, see
-[ADVANCED_OPERATIONS.md](examples/mock-services-demo/ADVANCED_OPERATIONS.md).
+`--secured` runs the authorization contract instead, which adds a local identity provider, and
+`--all` runs both in sequence. `--tag <version>` picks a published release instead of `latest`,
+`--keep` leaves the stack up, and `--no-start` targets a stack that is already running. Nothing is
+built locally: the images come from `ghcr.io/cir4fun-eu`, and the secured run fetches the Java
+SDK's own deployment files rather than keeping a copy here.
+
+The tests themselves are plain pytest under `tests/integration`, gated on
+`--run-mock-services`:
+
+| File | Covers |
+| --- | --- |
+| `test_repository_contract.py` | Every supported repository route, including the rejections |
+| `test_registry_contract.py` | Registration, its rejections, and the typed metadata lookups |
+| `test_secured_access.py` | EN 18239 field-level authorization; skips without the demo secrets |
+| `passports.py` | The typed DPP4Fun passports those tests send |
+
+The service definition lives in [deploy/compose.yaml](deploy/compose.yaml) and tracks the `latest`
+images published by the Java SDK, so start it with `--pull always` when driving it by hand.
 
 ## Documentation
 
@@ -138,36 +149,20 @@ diffs after rendering. The published diagram pairs are:
 | Core model | [python-core-model.mmd](docs/architecture/python-core-model.mmd) | [python-core-model.svg](docs/architecture/python-core-model.svg) |
 | DPP4Fun model | [python-dpp4fun-model.mmd](docs/architecture/python-dpp4fun-model.mmd) | [python-dpp4fun-model.svg](docs/architecture/python-dpp4fun-model.svg) |
 
-## Mock-service verification
+## Live verification
 
-Commands are in [ADVANCED_OPERATIONS.md](examples/mock-services-demo/ADVANCED_OPERATIONS.md).
-This section records what the profiles and reports mean.
+[scripts/integration_test.py](scripts/integration_test.py) is the whole story: it starts the
+services from the images the Java SDK publishes, runs the live contract tests, and stops them
+again. `latest` is the default tag, so a run always reflects the current Java behaviour; pass
+`--tag` for a published release.
 
-| Profile (`examples/mock-services-demo/`) | Use | Status |
-|---|---|---|
-| `compose.yaml` defaults or `.env` | Local consumer profile with the current example Java images | Primary |
-| `env/0.5.1.env` | Image-identity verification profile, also the CI default | Maintained |
-| `env/pinned.env` | Earlier reproducible tag-plus-digest evidence | Historical |
-| `env/0.5.0.env` | Earlier semantic-version evidence | Historical |
-| `env/0.4.0.env` | Legacy compatibility evidence; demo commands need `--legacy` | Informational |
+The secured phase needs an identity provider and an access policy, which this repository does not
+carry. It fetches the Java SDK's `deploy/compose.yaml`, realm export and secure preset from GitHub
+at `--java-ref` (default `main`) instead of keeping copies that would drift. The access policy
+ships inside the published image, and the demo credentials are the disposable ones from that realm.
 
-Legacy runs are informational and do not satisfy the strict verification gate. Keep their reports
-separate from the maintained profile's evidence.
-
-`demo` is the short educational journey. `python -m dpp_mock_services_demo.maintainer
-sdk-contracts`, `live`, and `verify` produce the full SDK, service, package, image, and policy
-evidence. `full`, `verify`, `integration`, `services`, and `all` remain compatibility commands.
-Passing an educational step is evidence for that step only, not a compatibility certification.
-
-The manually triggered GitHub workflow `Mock services demo verification` builds both wheels, starts
-a fresh disposable stack for the selected profile, runs installed-wheel verification, captures
-evidence, and tears down its project. The PyPI release workflow does not start mock images; it runs
-SDK-only installed-wheel verification.
-
-Strict reports use `PASSED`, `EXPECTED_ERROR`, `SKIPPED`, `FAILED`, and `NOT_IMPLEMENTED`. The
-educational report uses `PASS`, `EXPECTED_ERROR`, `BLOCKED`, `SKIP`, and `FAIL`. Keep educational
-success separate from the strict verification verdict. Clean up reports separately from Compose
-projects, and keep the ones you need as evidence.
+Passing a live tier is evidence for the routes it exercises against that image, not a
+compatibility certification.
 
 ## License and contributions
 

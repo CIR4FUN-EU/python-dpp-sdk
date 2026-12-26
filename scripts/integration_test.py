@@ -3,8 +3,8 @@
 One command: pull the newest images published by the Java SDK, start the services, run the
 live suites against them, and tear the stack down again.
 
-    python scripts/integration_test.py                 # demo-open: both live pytest suites
-    python scripts/integration_test.py --secured       # secured: the authentication journey
+    python scripts/integration_test.py                 # demo-open: the live contract tests
+    python scripts/integration_test.py --secured       # secured: the authorization contract
     python scripts/integration_test.py --all           # both, one after the other
     python scripts/integration_test.py --tag 0.7.0     # a published release instead of latest
     python scripts/integration_test.py --keep          # leave the stack running
@@ -16,12 +16,14 @@ temporary directory, so a developer's ignored ``.env`` cannot pin an older versi
 
 Secured mode needs an identity provider and an access policy, which this repository does not
 carry. Rather than copy them, the secured run fetches the Java SDK's own deployment files
-(``deploy/compose.yaml``, ``deploy/keycloak/realm-export.json`` and the secure preset) from
-GitHub at ``--java-ref``, so there is one source of truth. The access policy itself ships
-inside the published image. The demo credentials are the disposable ones from that realm.
+(its ``deploy/compose.yaml``, ``deploy/keycloak/realm-export.json`` and the secure preset)
+from GitHub at ``--java-ref``, so there is one source of truth. The access policy itself
+ships inside the published image. The demo credentials are the disposable ones from that
+realm.
 
-Needs Docker and the development extra (``python -m pip install -e '.[dev]'``), plus the demo
-package (``python -m pip install -e ./examples/mock-services-demo``).
+The tests themselves live in ``tests/integration/`` and run through plain pytest; this
+script only supplies the services they need. Needs Docker and the development extra
+(``python -m pip install -e '.[dev]'``).
 """
 
 from __future__ import annotations
@@ -37,8 +39,8 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
-DEMO = ROOT / "examples" / "mock-services-demo"
-COMPOSE_FILE = DEMO / "compose.yaml"
+COMPOSE_FILE = ROOT / "deploy" / "compose.yaml"
+INTEGRATION_TESTS = ROOT / "tests" / "integration"
 REGISTRY = "ghcr.io/cir4fun-eu"
 JAVA_RAW = "https://raw.githubusercontent.com/CIR4FUN-EU/java-dpp-sdk"
 JAVA_DEPLOY_FILES = (
@@ -120,22 +122,11 @@ def _open_phase(args: argparse.Namespace, scratch: Path) -> tuple[str, list[str]
                 _run((*compose, "down"), env)
             return repo_image, ["demo-open stack did not start"]
 
-    suites = (
-        ("SDK live suite", (sys.executable, "-m", "pytest", "./tests", "--run-mock-services")),
-        (
-            "demo live suite",
-            (
-                sys.executable,
-                "-m",
-                "pytest",
-                "-c",
-                str(DEMO / "pyproject.toml"),
-                str(DEMO / "tests"),
-                "--run-mock-services",
-            ),
-        ),
-    )
-    failed += [name for name, command in suites if _run(command, env) != 0]
+    if (
+        _run((sys.executable, "-m", "pytest", str(INTEGRATION_TESTS), "--run-mock-services"), env)
+        != 0
+    ):
+        failed.append("live contract tests")
 
     if not args.no_start and not args.keep:
         _run((*compose, "down"), env)
@@ -200,8 +191,20 @@ def _secured_phase(args: argparse.Namespace, scratch: Path) -> tuple[str, list[s
             return args.tag, ["secured stack did not start"]
 
     failed: list[str] = []
-    if _run((sys.executable, "-m", "dpp_mock_services_demo", "security"), env) != 0:
-        failed.append("authentication journey")
+    if (
+        _run(
+            (
+                sys.executable,
+                "-m",
+                "pytest",
+                str(INTEGRATION_TESTS / "test_secured_access.py"),
+                "--run-mock-services",
+            ),
+            env,
+        )
+        != 0
+    ):
+        failed.append("authorization contract")
 
     if not args.no_start and not args.keep:
         _run((*compose, "down"), env, cwd=deploy)

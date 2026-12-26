@@ -4,8 +4,7 @@ Deleting a test file or relaxing assertions is legitimate during a refactor, so 
 check asks for an explanation rather than forbidding the change. A diff that removes
 test lines passes when either
 
-* the same diff changes code under ``src/`` or the demo's ``src/`` (the tests follow a
-  real change), or
+* the same diff changes code under ``src/`` (the tests follow a real change), or
 * the explanation text contains a ``Test-Reduction:`` line saying what moved where.
 
 Usage:
@@ -26,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MARKER = "Test-Reduction:"
-SOURCE_PREFIXES = ("src/", "examples/mock-services-demo/src/")
+SOURCE_PREFIXES = ("src/",)
 
 
 def _is_test_path(path: str) -> bool:

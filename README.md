@@ -32,14 +32,14 @@ Download the service definition into an empty folder and start it:
 **Windows (PowerShell):**
 
 ```powershell
-curl.exe -O https://raw.githubusercontent.com/CIR4FUN-EU/python-dpp-sdk/main/examples/mock-services-demo/compose.yaml
+curl.exe -O https://raw.githubusercontent.com/CIR4FUN-EU/python-dpp-sdk/main/deploy/compose.yaml
 docker compose up -d --wait
 ```
 
 **Linux/macOS:**
 
 ```bash
-curl -O https://raw.githubusercontent.com/CIR4FUN-EU/python-dpp-sdk/main/examples/mock-services-demo/compose.yaml
+curl -O https://raw.githubusercontent.com/CIR4FUN-EU/python-dpp-sdk/main/deploy/compose.yaml
 docker compose up -d --wait
 ```
 
@@ -230,7 +230,7 @@ except DppNetworkClientError:
 | see every client method and error | [HTTP clients guide](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/docs/clients-guide.md) |
 | build passports for another product group | [Building your own profile](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/docs/extending.md) |
 | trace behavior to EN 18222/18223/18219 or D4.1 | [Standards alignment and validation rules](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/docs/conformance.md) |
-| run the guided demo with test scenarios | [Mock-services demo](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/examples/mock-services-demo/README.md) |
+| run a full passport lifecycle end to end | [Worked example](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/examples/consumer_lifecycle.py) |
 | see what changed, or upgrade from an older version | [Changelog](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/CHANGELOG.md) |
 | contribute, run the tests, or work on this repository | [Contributing guide](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/CONTRIBUTING.md) |
 
