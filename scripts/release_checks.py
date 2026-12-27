@@ -67,10 +67,7 @@ def validate_release_workflow(workflow: str) -> list[str]:
     required = (
         "quality:",
         "needs: quality",
-        "python -m pytest",
-        "ruff check .",
-        "ruff format --check .",
-        "mypy",
+        "python scripts/verify.py",
         'tag-version "$GITHUB_REF_NAME"',
         "archive-members",
         "python -m twine check",
@@ -86,6 +83,12 @@ def validate_release_workflow(workflow: str) -> list[str]:
     errors = [marker for marker in required if marker not in workflow]
     if re.search(r"dpp_sdk\.__version__\s*==\s*['\"]", workflow):
         errors.append("dynamic installed package-version assertion")
+    # The release must not run a narrower gate than a pull request does.
+    errors += [
+        f"check outside scripts/verify.py: {marker}"
+        for marker in ("ruff check", "ruff format", "mypy", "python -m pytest")
+        if re.search(rf"^\s*(?:-\s*)?run:.*\b{re.escape(marker)}\b", workflow, re.MULTILINE)
+    ]
     return errors
 
 

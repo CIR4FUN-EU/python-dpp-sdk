@@ -99,13 +99,27 @@ update, history and delete is in
 operational shape. Authentication is the caller's: pass your own authenticated `httpx.Client` to a
 client, and it uses it for every request. `python -m dpp_sdk clients` prints the full surface.
 
-## Versioning
+## Versioning: the 0.x policy
 
-`dpp-sdk` is in the 0.x phase, so a new minor version may contain breaking changes. Each one is
-listed in the
-[changelog](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/CHANGELOG.md) with migration
-notes. The public API is what `dpp_sdk`, `dpp_sdk.core`, `dpp_sdk.dpp4fun` and `dpp_sdk.clients`
-export; names starting with `_` are internal.
+`dpp-sdk` is pre-1.0, and until 1.0.0 it follows the
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) pre-1.0 clause rather than the usual
+major/minor/patch promise:
+
+| Change | Version bump |
+| --- | --- |
+| A breaking change to the public API, including a removal or a changed return type | **minor**, the middle number |
+| A new capability that breaks nothing | minor |
+| A fix, or anything that leaves the public API as it was | patch, the last number |
+
+So **a minor bump may break you**. Pin with `~=` against the minor version you tested, which
+allows patches and refuses the next minor; an open `>=` constraint will eventually pick up a
+breaking release. Every breaking change is listed in the
+[changelog](https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/CHANGELOG.md) under the
+version that introduced it, with what to change.
+
+The public API is what `dpp_sdk`, `dpp_sdk.core`, `dpp_sdk.dpp4fun` and `dpp_sdk.clients` export.
+Anything else, including every name starting with `_`, is internal and may change in a patch
+release without notice. Once the package reaches 1.0.0, breaking changes move to major versions.
 
 The SDK implements selected parts of EN 18222, EN 18223, EN 18219 and DPP4Fun D4.1. It is not a
 claim of conformance or certification, it issues no identifiers, and it performs no token
