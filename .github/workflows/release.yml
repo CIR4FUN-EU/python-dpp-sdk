@@ -25,14 +25,8 @@ jobs:
       - name: Verify tag matches package version
         run: python scripts/release_checks.py tag-version "$GITHUB_REF_NAME"
 
-      - name: Lint, format, and type check
-        run: |
-          ruff check .
-          ruff format --check .
-          mypy
-
-      - name: Tests including documentation, client, live-gating, and archive regressions
-        run: python -m pytest
+      - name: Verify (format, lint, types, unit tests, secret scan)
+        run: python scripts/verify.py
 
   build:
     name: Build and validate release artifacts

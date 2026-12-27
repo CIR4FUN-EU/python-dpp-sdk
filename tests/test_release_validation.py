@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import shutil
 import subprocess
 import sys
@@ -193,7 +194,7 @@ def test_0_6_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     root_readme = (ROOT / "README.md").read_text(encoding="utf-8")
     compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
 
-    assert package_version == "0.6.0"
+    assert re.fullmatch(r"\d+\.\d+\.\d+", package_version), package_version
     assert f'__version__ = "{package_version}"' in package
     assert "## [0.4.0]" in changelog
     assert "## [0.5.0]" in changelog

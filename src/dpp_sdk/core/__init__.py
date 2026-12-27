@@ -8,6 +8,7 @@ from .json_codec import (
     DppJsonException,
     ExpansionIssue,
 )
+from .lifecycle import DppLifecycleEventRecord, DppLifecycleEventType
 from .model import (
     DataElement,
     DataElementCollection,
@@ -47,6 +48,8 @@ __all__ = [
     "DppHeader",
     "DppJsonCodec",
     "DppJsonException",
+    "DppLifecycleEventRecord",
+    "DppLifecycleEventType",
     "DppMappingError",
     "DppValidationError",
     "DppValidator",

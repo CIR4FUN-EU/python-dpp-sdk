@@ -22,6 +22,7 @@ from dpp_sdk.clients import (
     DppRepoClient,
     DppRepresentation,
 )
+from dpp_sdk.core import DppLifecycleEventRecord, DppLifecycleEventType
 
 from .passports import DemoIdentity, build_complete_passport
 
@@ -187,3 +188,30 @@ def test_unknown_element_path_is_rejected_by_the_service(
 ) -> None:
     with pytest.raises((DppApiClientError, DppMappingClientError)):
         repository.read_data_element(stored, "$.elements[999]")
+
+
+def test_the_listing_contains_the_stored_passport(repository: DppRepoClient, stored: str) -> None:
+    payload = repository.read_dpp_list().payload
+
+    assert isinstance(payload, list)
+    assert stored in payload
+
+
+def test_lifecycle_events_record_what_happened_to_the_passport(
+    repository: DppRepoClient, stored: str, wire: dict[str, Any]
+) -> None:
+    """The events endpoint is only useful if its payload decodes into the SDK's records."""
+    path, element = _element_path(wire, "characteristics", "color")
+    repository.update_data_element(
+        stored, path, {**element, "value": "green"}, DppRepresentation.FULL
+    )
+
+    events = DppLifecycleEventRecord.from_payload(repository.read_dpp_events(stored).payload)
+
+    assert events, "a created and updated passport has a history"
+    assert all(event.dpp_id == stored for event in events)
+    assert all(isinstance(event.event_type, DppLifecycleEventType) for event in events)
+    assert all(event.occurred_at is not None for event in events)
+    recorded = {event.event_type for event in events}
+    assert DppLifecycleEventType.DPP_CREATED in recorded
+    assert DppLifecycleEventType.DATA_ELEMENT_UPDATED in recorded

@@ -30,6 +30,12 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
 
 ### Added
 
+- `DppLifecycleEventRecord` and `DppLifecycleEventType` in `dpp_sdk.core`, mirroring where the
+  Java SDK keeps them. `DppRepoClient.read_dpp_events()` still returns the API envelope, like its
+  Java counterpart; `DppLifecycleEventRecord.from_payload(response.payload)` decodes it into typed
+  records with `event_id`, `dpp_id`, `version_no`, `operation_id`, `event_type`, `occurred_at` and
+  `data`. `version_no` and `operation_id` are populated by the PostgreSQL backends and empty for
+  the in-memory one.
 - `python -m dpp_sdk` inspects the installed package, offline and with `--json` for tools and
   agents: `clients` lists every client method with its route and result, `errors` the exception
   classes and when each is raised, `aspects` the DPP4Fun aspects, and `fields <aspect>` the
@@ -63,6 +69,14 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
   removed the `/demo/views/dpps/{dppId}` compatibility route.
 - In secured mode the anonymous canonical read answers with the allowlisted public projection
   instead of `401`, and the live authorization tests assert that.
+- The release workflow runs `python scripts/verify.py`, the same gate as a pull request, so a
+  release can no longer skip the secret scan. A checker rejects a release step that runs a narrower
+  check directly.
+- The release validation derives the expected package version from `__version__` instead of
+  asserting a literal, so a version bump no longer has to edit a test; the release checklist in
+  RELEASING.md lost that item.
+- README states the pre-1.0 versioning policy: until 1.0.0 a breaking change is a minor bump, so
+  pin with `~=` against the minor you tested.
 - Continuous integration runs on pull requests into `main` only; a branch push builds nothing. A
   pull request must be green on `test (3.11)`, `test (3.12)`,
   `test-coverage-not-silently-reduced` and `integration`, the last of which runs the live contract
