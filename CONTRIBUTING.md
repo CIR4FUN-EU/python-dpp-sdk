@@ -28,14 +28,45 @@ python -m pytest
 
 ## Checks
 
-Run these before you open a pull request. CI runs the same commands on Python 3.11 and 3.12.
+One command runs every tier, cheapest first: format, lint, strict types, unit tests, demo tests
+and a secret scan. Run it before you open a pull request. CI runs this same command on Python 3.11
+and 3.12 for every branch push, and a test fails if CI ever grows a check that bypasses it.
 
 ```bash
-python -m ruff check .
+python scripts/verify.py
+```
+
+`python scripts/verify.py --list` prints the tiers without running them, and
+`python scripts/verify.py --only "secret scan"` runs a single tier. A tier whose tool is missing
+prints `skipped: <tier> (<reason>)` locally and fails the build on CI. The secret scan needs
+Docker: it runs [gitleaks](https://github.com/gitleaks/gitleaks) over the whole working tree,
+untracked files included, pinned to the same image and `.gitleaks.toml` shape as the Java SDK. A
+genuine false positive gets a trailing `gitleaks:allow` comment on that line. Live mock-service
+runs stay outside this command; they are opt-in.
+
+Removing tests is fine when the code they covered went away or they moved: on a pull request,
+`scripts/check_test_shrink.py` asks for a `Test-Reduction: <what moved where>` line in the pull
+request body when test files lose lines and no shipped source changed in the same diff.
+
+The individual commands, when you want one tier on its own:
+
+```bash
 python -m ruff format --check .
+python -m ruff check .
 python -m mypy
 python -m pytest
 ```
+
+When a mistake recurs, add a rule, a type or a test rather than a line of prose. The lint rules
+live in `[tool.ruff.lint]` in `pyproject.toml` (After changing a rule, prove it still fires:
+
+```bash
+python scripts/probe.py guardrail-probes.json
+```
+
+That writes one deliberately violating file per rule and file group, checks that the rule rejects
+it with the expected message, confirms a legitimate control still passes, and deletes the files
+again. Its known limits are recorded in `guardrail-probes.json`.
 
 Focused test sets, all without running services (the clients tests use `httpx.MockTransport`):
 
@@ -46,84 +77,64 @@ Focused test sets, all without running services (the clients tests use `httpx.Mo
 | HTTP clients | `python -m pytest tests/test_clients.py tests/test_end_to_end.py` |
 | Documentation | `python -m pytest tests/test_documentation.py tests/test_readme_examples.py` |
 
-Live tests against running services are opt-in; see
-[ADVANCED_OPERATIONS.md](examples/mock-services-demo/ADVANCED_OPERATIONS.md).
+Live tests against running services are opt-in and need Docker. One command pulls the newest
+images published by the Java SDK, starts the repository and registry, runs both live suites
+against them and tears the stack down again:
+
+```bash
+python scripts/integration_test.py
+```
+
+`--secured` runs the authorization contract instead, which adds a local identity provider, and
+`--all` runs both in sequence. `--tag <version>` picks a published release instead of `latest`,
+`--keep` leaves the stack up, and `--no-start` targets a stack that is already running. Nothing is
+built locally: the images come from `ghcr.io/cir4fun-eu`, and the secured run fetches the Java
+SDK's own deployment files rather than keeping a copy here.
+
+The tests themselves are plain pytest under `tests/integration`, gated on
+`--run-mock-services`:
+
+| File | Covers |
+| --- | --- |
+| `test_repository_contract.py` | Every supported repository route, including the rejections |
+| `test_registry_contract.py` | Registration, its rejections, and the typed metadata lookups |
+| `test_secured_access.py` | EN 18239 field-level authorization; skips without the demo secrets |
+| `passports.py` | The typed DPP4Fun passports those tests send |
+
+The service definition lives in [deploy/compose.yaml](deploy/compose.yaml) and tracks the `latest`
+images published by the Java SDK, so start it with `--pull always` when driving it by hand.
 
 ## Documentation
 
 - `README.md` is also the PyPI project page. Use absolute `https://` links there; PyPI cannot
   resolve relative links.
-- The README and guides contain no version numbers; a test enforces this.
-- The Python code blocks in `README.md`, `docs/model-guide.md`, and `docs/extending.md` are executed
-  by the documentation tests. Keep them runnable.
-- `docs/dpp4fun-fields.md` is generated. After changing the DPP4Fun semantic profile, regenerate it:
+- The README contains no version numbers; a test enforces this.
+- Its Python block is executed by `tests/test_readme_examples.py`. Keep it runnable.
+- Keep the prose here small. The passport model, the standards and the services are documented in
+  the [Java SDK](https://github.com/CIR4FUN-EU/java-dpp-sdk); this repository documents only what
+  is Python-specific, and a test rejects the duplicates that used to live in the README.
+- After changing the DPP4Fun semantic profile, check `python -m dpp_sdk aspects` and
+  `python -m dpp_sdk fields <aspect>`: they read the bundled profile, so they answer for whatever
+  it currently contains. A test keeps `python -m dpp_sdk clients` in step with the client code.
 
-  ```bash
-  python scripts/generate_dpp4fun_fields.py
-  ```
+## Live verification
 
-  A test fails when the committed file is out of date.
+[scripts/integration_test.py](scripts/integration_test.py) is the whole story: it starts the
+services from the images the Java SDK publishes, runs the live contract tests, and stops them
+again. `latest` is the default tag, so a run always reflects the current Java behaviour; pass
+`--tag` for a published release.
 
-## Architecture diagrams
+The secured phase needs an identity provider and an access policy, which this repository does not
+carry. It fetches the Java SDK's `deploy/compose.yaml`, realm export and secure preset from GitHub
+at `--java-ref` (default `main`) instead of keeping copies that would drift. The access policy
+ships inside the published image, and the demo credentials are the disposable ones from that realm.
 
-Each maintained consumer diagram has an editable Mermaid source and a sibling SVG preview under
-`docs/architecture/`. The render script uses the pinned Mermaid CLI image
-`ghcr.io/mermaid-js/mermaid-cli/mermaid-cli:11.4.2` (digest
-`sha256:99c983b3ab4e14033f2880bc1b9de17e5090b4515dabd63fe9cf8c0ae6130956`). Docker must be able to
-pull that image before rendering.
+These tiers run automatically on a pull request into `main`, against the newest published
+images, and can be started by hand from the Actions tab for any other tag or phase. Branch pushes
+stay on the fast CI workflow, which runs everything that needs no services.
 
-Run from the repository root:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/render_diagrams.ps1
-powershell -ExecutionPolicy Bypass -File scripts/render_diagrams.ps1 -VerifyOnly
-```
-
-```bash
-pwsh -ExecutionPolicy Bypass -File scripts/render_diagrams.ps1
-pwsh -ExecutionPolicy Bypass -File scripts/render_diagrams.ps1 -VerifyOnly
-```
-
-`-VerifyOnly` checks that each source has an SVG and does not render or modify assets. Review SVG
-diffs after rendering. The published diagram pairs are:
-
-| Diagram | Mermaid source | SVG preview |
-|---|---|---|
-| SDK overview | [python-sdk-overview.mmd](docs/architecture/python-sdk-overview.mmd) | [python-sdk-overview.svg](docs/architecture/python-sdk-overview.svg) |
-| Client request flow | [python-client-request-flow.mmd](docs/architecture/python-client-request-flow.mmd) | [python-client-request-flow.svg](docs/architecture/python-client-request-flow.svg) |
-| Core model | [python-core-model.mmd](docs/architecture/python-core-model.mmd) | [python-core-model.svg](docs/architecture/python-core-model.svg) |
-| DPP4Fun model | [python-dpp4fun-model.mmd](docs/architecture/python-dpp4fun-model.mmd) | [python-dpp4fun-model.svg](docs/architecture/python-dpp4fun-model.svg) |
-
-## Mock-service verification
-
-Commands are in [ADVANCED_OPERATIONS.md](examples/mock-services-demo/ADVANCED_OPERATIONS.md).
-This section records what the profiles and reports mean.
-
-| Profile (`examples/mock-services-demo/`) | Use | Status |
-|---|---|---|
-| `compose.yaml` defaults or `.env` | Local consumer profile with the current example Java images | Primary |
-| `env/0.5.1.env` | Image-identity verification profile, also the CI default | Maintained |
-| `env/pinned.env` | Earlier reproducible tag-plus-digest evidence | Historical |
-| `env/0.5.0.env` | Earlier semantic-version evidence | Historical |
-| `env/0.4.0.env` | Legacy compatibility evidence; demo commands need `--legacy` | Informational |
-
-Legacy runs are informational and do not satisfy the strict verification gate. Keep their reports
-separate from the maintained profile's evidence.
-
-`demo` is the short educational journey. `python -m dpp_mock_services_demo.maintainer
-sdk-contracts`, `live`, and `verify` produce the full SDK, service, package, image, and policy
-evidence. `full`, `verify`, `integration`, `services`, and `all` remain compatibility commands.
-Passing an educational step is evidence for that step only, not a compatibility certification.
-
-The manually triggered GitHub workflow `Mock services demo verification` builds both wheels, starts
-a fresh disposable stack for the selected profile, runs installed-wheel verification, captures
-evidence, and tears down its project. The PyPI release workflow does not start mock images; it runs
-SDK-only installed-wheel verification.
-
-Strict reports use `PASSED`, `EXPECTED_ERROR`, `SKIPPED`, `FAILED`, and `NOT_IMPLEMENTED`. The
-educational report uses `PASS`, `EXPECTED_ERROR`, `BLOCKED`, `SKIP`, and `FAIL`. Keep educational
-success separate from the strict verification verdict. Clean up reports separately from Compose
-projects, and keep the ones you need as evidence.
+Passing a live tier is evidence for the routes it exercises against that image, not a
+compatibility certification.
 
 ## License and contributions
 

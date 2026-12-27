@@ -68,7 +68,6 @@ def validate_release_workflow(workflow: str) -> list[str]:
         "quality:",
         "needs: quality",
         "python -m pytest",
-        "python -m pytest examples/mock-services-demo",
         "ruff check .",
         "ruff format --check .",
         "mypy",
@@ -87,6 +86,26 @@ def validate_release_workflow(workflow: str) -> list[str]:
     errors = [marker for marker in required if marker not in workflow]
     if re.search(r"dpp_sdk\.__version__\s*==\s*['\"]", workflow):
         errors.append("dynamic installed package-version assertion")
+    return errors
+
+
+def validate_ci_workflow(workflow: str) -> list[str]:
+    """Check that CI gates on the one verify command, without PyYAML."""
+    required = (
+        'python -m pip install -e ".[dev,release]"',
+        "python scripts/verify.py",
+        "python scripts/check_test_shrink.py",
+        "on:\n  pull_request:\n    branches: [main]\n",
+    )
+    errors = [marker for marker in required if marker not in workflow]
+    if "\n  push:\n" in workflow:
+        errors.append("CI must not build plain branch pushes")
+    separate = ("ruff check", "ruff format", "mypy", "pytest")
+    errors += [
+        f"check outside scripts/verify.py: {marker}"
+        for marker in separate
+        if re.search(rf"^\s*(?:-\s*)?run:.*\b{re.escape(marker)}\b", workflow, re.MULTILINE)
+    ]
     return errors
 
 

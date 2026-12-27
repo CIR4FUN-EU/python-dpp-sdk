@@ -1,0 +1,79 @@
+services:
+  dpp-repo-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${MOCK_REPO_POSTGRES_DB:-dpp_repo}
+      POSTGRES_USER: ${MOCK_REPO_POSTGRES_USER:-dpp_repo}
+      POSTGRES_PASSWORD: ${MOCK_REPO_POSTGRES_PASSWORD:-dpp_repo}
+    ports:
+      - "127.0.0.1:${MOCK_REPO_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - dpp-repo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MOCK_REPO_POSTGRES_USER:-dpp_repo} -d ${MOCK_REPO_POSTGRES_DB:-dpp_repo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dpp-registry-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${MOCK_REGISTRY_POSTGRES_DB:-dpp_registry}
+      POSTGRES_USER: ${MOCK_REGISTRY_POSTGRES_USER:-dpp_registry}
+      POSTGRES_PASSWORD: ${MOCK_REGISTRY_POSTGRES_PASSWORD:-dpp_registry}
+    ports:
+      - "127.0.0.1:${MOCK_REGISTRY_POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - dpp-registry-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MOCK_REGISTRY_POSTGRES_USER:-dpp_registry} -d ${MOCK_REGISTRY_POSTGRES_DB:-dpp_registry}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dpp-repo-api:
+    # Tracks the newest image published by the Java SDK. Use `--pull always` so a run
+    # cannot silently reuse a stale local copy; pin a version with the env/ profiles.
+    image: ${DPP_REPO_IMAGE:-ghcr.io/cir4fun-eu/dpp-repo-api:latest}
+    depends_on:
+      dpp-repo-db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: demo-open
+      DPP_REPO_SECURITY_MODE: demo-open
+      DPP_REPO_BIND_ADDRESS: 0.0.0.0
+      MOCK_REPO_PORT: ${MOCK_REPO_PORT:-8080}
+      DPP_REPO_PORT: ${DPP_REPO_PORT:-8080}
+      DPP_REPO_BACKEND: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://dpp-repo-db:5432/${MOCK_REPO_POSTGRES_DB:-dpp_repo}
+      SPRING_DATASOURCE_USERNAME: ${MOCK_REPO_POSTGRES_USER:-dpp_repo}
+      SPRING_DATASOURCE_PASSWORD: ${MOCK_REPO_POSTGRES_PASSWORD:-dpp_repo}
+    ports:
+      - "127.0.0.1:${MOCK_REPO_PORT:-8080}:${MOCK_REPO_PORT:-8080}"
+
+  dpp-registry-api:
+    image: ${DPP_REGISTRY_IMAGE:-ghcr.io/cir4fun-eu/dpp-registry-api:latest}
+    depends_on:
+      dpp-repo-api:
+        condition: service_started
+      dpp-registry-db:
+        condition: service_healthy
+    environment:
+      MOCK_REPO_PORT: ${MOCK_REPO_PORT:-8080}
+      DPP_REPO_PORT: ${DPP_REPO_PORT:-8080}
+      MOCK_REGISTRY_PORT: ${MOCK_REGISTRY_PORT:-8081}
+      DPP_REGISTRY_PORT: ${DPP_REGISTRY_PORT:-8081}
+      # Without this the newer images bind the registry to the container's loopback only,
+      # so the published port answers nothing. The Java deploy/compose.yaml sets it too.
+      DPP_REGISTRY_BIND_ADDRESS: 0.0.0.0
+      DPP_REGISTRY_BACKEND: postgres
+      DEMO_REPO_VERIFICATION_BASE_URL: http://dpp-repo-api:${MOCK_REPO_PORT:-8080}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://dpp-registry-db:5432/${MOCK_REGISTRY_POSTGRES_DB:-dpp_registry}
+      SPRING_DATASOURCE_USERNAME: ${MOCK_REGISTRY_POSTGRES_USER:-dpp_registry}
+      SPRING_DATASOURCE_PASSWORD: ${MOCK_REGISTRY_POSTGRES_PASSWORD:-dpp_registry}
+    ports:
+      - "127.0.0.1:${MOCK_REGISTRY_PORT:-8081}:${MOCK_REGISTRY_PORT:-8081}"
+
+volumes:
+  dpp-repo-db-data:
+  dpp-registry-db-data:

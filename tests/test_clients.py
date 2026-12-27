@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import UTC, datetime
 from typing import Any
 
@@ -23,6 +24,15 @@ from dpp_sdk.clients import (
 )
 
 SUCCESS = {"statusCode": "Success", "payload": {"id": "d-1"}, "message": []}
+
+
+class StaticBearer(httpx.Auth):
+    def __init__(self, token: str) -> None:
+        self._token = token
+
+    def auth_flow(self, request: httpx.Request):
+        request.headers["Authorization"] = f"Bearer {self._token}"
+        yield request
 
 
 def transport_for(status: int = 200, body: Any = SUCCESS, seen: list[httpx.Request] | None = None):
@@ -128,9 +138,67 @@ def test_client_rejects_malformed_base_uri(client_type) -> None:
 
 
 @pytest.mark.parametrize("client_type", [DppRepoClient, DppRegistryClient])
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "https://synthetic-user:synthetic-password@example.com",
+        "https://synthetic-user@example.com",
+        "https://:synthetic-password@example.com",
+        "https://@example.com",
+        "https://synthetic%40user:synthetic%3Apassword@example.com",
+    ],
+)
+def test_client_rejects_base_uri_userinfo_without_echo_or_request(client_type, base_url) -> None:
+    seen: list[httpx.Request] = []
+    caller_client = httpx.Client(transport=transport_for(seen=seen))
+    try:
+        with pytest.raises(ValueError) as caught:
+            client_type(base_url, client=caller_client)
+        assert "synthetic-user" not in str(caught.value)
+        assert "synthetic-password" not in str(caught.value)
+        assert seen == []
+        assert not caller_client.is_closed
+    finally:
+        caller_client.close()
+
+
+@pytest.mark.parametrize("client_type", [DppRepoClient, DppRegistryClient])
 def test_client_accepts_absolute_http_localhost_base_uri(client_type) -> None:
     client = client_type("http://localhost:8080/api")
     client.close()
+
+
+@pytest.mark.parametrize("client_type", [DppRepoClient, DppRegistryClient])
+def test_client_accepts_explicit_caller_managed_basic_auth(client_type) -> None:
+    seen: list[httpx.Request] = []
+    response = (
+        {"statusCode": "SuccessCreated", "payload": {"registrationId": "r1"}, "message": []}
+        if client_type is DppRegistryClient
+        else SUCCESS
+    )
+    raw = httpx.Client(
+        transport=transport_for(body=response, seen=seen),
+        auth=httpx.BasicAuth("caller-user", "caller-password"),
+    )
+    client = client_type("https://api.example", client=raw)
+    try:
+        if client_type is DppRegistryClient:
+            client.post_new_dpp_to_registry(
+                RegisterDppRequest(
+                    unique_product_identifier="p1",
+                    digital_product_passport_id="d1",
+                    unique_economic_operator_identifier="o1",
+                    dpp_api_endpoint="https://repo.example",
+                )
+            )
+        else:
+            client.read_dpp_by_id("d1")
+        assert len(seen) == 1
+        expected = base64.b64encode(b"caller-user:caller-password").decode("ascii")
+        assert seen[0].headers["authorization"] == f"Basic {expected}"
+        assert not raw.is_closed
+    finally:
+        raw.close()
 
 
 def test_create_response_ignores_legacy_identifier_alias() -> None:
@@ -240,6 +308,86 @@ def test_repository_operation_contracts(
     raw.close()
 
 
+def test_public_disclosure_returns_unwrapped_payload_without_caller_auth() -> None:
+    seen: list[httpx.Request] = []
+    raw = httpx.Client(
+        transport=transport_for(
+            body={
+                "statusCode": "Success",
+                "payload": {"disclosureVersion": "1", "data": {"nameplate": {"brand": "Chair"}}},
+                "message": [],
+            },
+            seen=seen,
+        ),
+        auth=StaticBearer("caller-owned-token"),
+    )
+    repo = DppRepoClient("https://api.example/root", client=raw)
+    try:
+        disclosure = repo.read_public_disclosure("d/1")
+
+        assert disclosure == {"disclosureVersion": "1", "data": {"nameplate": {"brand": "Chair"}}}
+        assert seen[0].method == "GET"
+        assert str(seen[0].url) == "https://api.example/root/v1/dpps/d%2F1"
+        assert "authorization" not in seen[0].headers
+    finally:
+        raw.close()
+
+
+def test_anonymous_canonical_and_internal_repo_reads_encode_ids_and_suppress_auth() -> None:
+    seen: list[httpx.Request] = []
+
+    def response(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        payload = (
+            {"public": True}
+            if request.url.raw_path.decode() == "/root/v1/dpps/d%2F1"
+            else ["d-1"]
+            if request.url.raw_path.decode() == "/root/internal/dpps"
+            else [{"eventType": "DPP_CREATED"}]
+        )
+        return httpx.Response(
+            200,
+            json={"statusCode": "Success", "payload": payload, "message": []},
+        )
+
+    raw = httpx.Client(
+        transport=httpx.MockTransport(response),
+        auth=StaticBearer("caller-owned-token"),
+    )
+    repo = DppRepoClient("https://api.example/root", client=raw)
+    try:
+        assert repo.read_dpp_by_id("d/1", include_authorization=False).payload == {"public": True}
+        assert repo.read_dpp_list().payload == ["d-1"]
+        assert repo.read_dpp_events("d/1").payload == [{"eventType": "DPP_CREATED"}]
+        assert [request.url.raw_path.decode() for request in seen] == [
+            "/root/v1/dpps/d%2F1",
+            "/root/internal/dpps",
+            "/root/internal/dpps/d%2F1/events",
+        ]
+        assert "authorization" not in seen[0].headers
+        assert all(
+            request.headers["authorization"] == "Bearer caller-owned-token" for request in seen[1:]
+        )
+    finally:
+        raw.close()
+
+
+def test_public_disclosure_keeps_http_errors_and_rejects_non_object_json() -> None:
+    repo, raw = client_for(
+        DppRepoClient,
+        {"statusCode": "ClientErrorResourceNotFound", "message": []},
+        status=404,
+    )
+    with pytest.raises(DppApiClientError):
+        repo.read_public_disclosure("missing")
+    raw.close()
+
+    repo, raw = client_for(DppRepoClient, {"statusCode": "Success", "payload": [], "message": []})
+    with pytest.raises(DppMappingClientError, match="payload"):
+        repo.read_public_disclosure("not-an-object")
+    raw.close()
+
+
 def test_registry_operation_uses_canonical_request_and_response_fields() -> None:
     seen: list[httpx.Request] = []
     registry, raw = client_for(
@@ -266,6 +414,79 @@ def test_registry_operation_uses_canonical_request_and_response_fields() -> None
     }
     assert result.registration_id == "r1"
     raw.close()
+
+
+def test_registry_lookups_use_encoded_internal_routes_and_typed_records() -> None:
+    seen: list[httpx.Request] = []
+    record = {
+        "registryIdentifier": "r/1",
+        "dppIdentifier": "d/1",
+        "productIdentifier": "p1",
+        "operatorIdentifier": "o1",
+        "repoUrl": "https://repo.example",
+        "registeredAt": "2026-01-01T00:00:00Z",
+        "lastUpdatedAt": "2026-01-02T00:00:00Z",
+    }
+    registry, raw = client_for(
+        DppRegistryClient,
+        {"statusCode": "Success", "payload": record, "message": []},
+        seen=seen,
+    )
+    try:
+        by_registry_id = registry.read_dpp_by_registry_id("r/1")
+        assert by_registry_id is not None
+        assert by_registry_id.registry_identifier == "r/1"
+        assert by_registry_id.repo_url == "https://repo.example"
+        assert by_registry_id.registered_at == datetime(2026, 1, 1, tzinfo=UTC)
+        by_dpp_id = registry.read_dpp_by_dpp_id("d/1")
+        assert by_dpp_id is not None
+        assert by_dpp_id.dpp_identifier == "d/1"
+        assert [str(request.url) for request in seen] == [
+            "https://api.example/root/internal/dpps/r%2F1",
+            "https://api.example/root/internal/dpps/by-dpp-id/d%2F1",
+        ]
+    finally:
+        raw.close()
+
+
+def test_registry_lookups_return_none_for_an_unknown_record() -> None:
+    registry, raw = client_for(
+        DppRegistryClient,
+        {"statusCode": "ClientErrorResourceNotFound", "message": []},
+        status=404,
+    )
+    try:
+        assert registry.read_dpp_by_registry_id("missing") is None
+        assert registry.read_dpp_by_dpp_id("missing") is None
+    finally:
+        raw.close()
+
+    registry, raw = client_for(DppRegistryClient, "gone", status=404)
+    try:
+        assert registry.read_dpp_by_registry_id("missing") is None
+    finally:
+        raw.close()
+
+
+def test_registry_list_returns_the_identifier_strings() -> None:
+    registry, raw = client_for(
+        DppRegistryClient,
+        {"statusCode": "Success", "payload": ["d-1"], "message": []},
+    )
+    try:
+        assert registry.read_dpp_list() == ["d-1"]
+    finally:
+        raw.close()
+
+    registry, raw = client_for(
+        DppRegistryClient,
+        {"statusCode": "Success", "payload": [{"dppIdentifier": "d-1"}], "message": []},
+    )
+    try:
+        with pytest.raises(DppMappingClientError, match="payload"):
+            registry.read_dpp_list()
+    finally:
+        raw.close()
 
 
 def test_204_and_operation_specific_payloads_keep_envelope_metadata() -> None:
@@ -320,6 +541,7 @@ def test_registry_response_uses_only_the_canonical_registration_id() -> None:
     )
     response = registry.post_new_dpp_to_registry({"uniqueProductIdentifier": "p1"})
     assert response.registration_id is None
+    raw.close()
 
 
 def test_registry_204_empty_body_is_a_mapping_failure() -> None:
@@ -400,6 +622,119 @@ def test_required_payload_and_context_ownership() -> None:
     repo.close()
     assert not raw.is_closed
     raw.close()
+
+
+def test_caller_managed_static_bearer_auth_is_forwarded_only_to_configured_origin() -> None:
+    seen: list[httpx.Request] = []
+    auth = StaticBearer("caller-owned-static-token")
+    raw = httpx.Client(transport=transport_for(seen=seen), auth=auth)
+    repo = DppRepoClient("https://api.example/root", client=raw)
+    try:
+        repo.read_dpp_by_id("d-1")
+        assert len(seen) == 1
+        assert str(seen[0].url) == "https://api.example/root/v1/dpps/d-1"
+        assert seen[0].headers["authorization"] == "Bearer caller-owned-static-token"
+        assert not raw.is_closed
+    finally:
+        repo.close()
+        assert not raw.is_closed
+        raw.close()
+
+
+def test_caller_managed_rotating_auth_is_used_without_sdk_token_fallback() -> None:
+    seen: list[httpx.Request] = []
+
+    class RotatingBearer(httpx.Auth):
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def auth_flow(self, request: httpx.Request):
+            self.calls += 1
+            request.headers["Authorization"] = f"Bearer caller-token-{self.calls}"
+            yield request
+
+    auth = RotatingBearer()
+    raw = httpx.Client(transport=transport_for(seen=seen), auth=auth)
+    repo = DppRepoClient("https://api.example/root", client=raw)
+    try:
+        repo.read_dpp_by_id("d-1")
+        repo.read_dpp_by_id("d-2")
+        assert auth.calls == 2
+        assert [request.headers["authorization"] for request in seen] == [
+            "Bearer caller-token-1",
+            "Bearer caller-token-2",
+        ]
+    finally:
+        raw.close()
+
+
+def test_unauthenticated_client_sends_no_bearer_and_http_errors_do_not_fallback() -> None:
+    seen: list[httpx.Request] = []
+    client, raw = client_for(DppRepoClient, "invalid-token", 401, seen)
+    try:
+        with pytest.raises(DppHttpClientError) as caught:
+            client.read_dpp_by_id("d-1")
+        assert caught.value.status_code == 401
+        assert "authorization" not in seen[0].headers
+    finally:
+        raw.close()
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "error"),
+    [
+        (401, "", DppHttpClientError),
+        (403, "", DppHttpClientError),
+        (404, {"statusCode": "ClientErrorResourceNotFound", "message": []}, DppApiClientError),
+    ],
+)
+def test_caller_auth_preserves_http_status_and_api_error_mapping(
+    status: int, body: Any, error: type[Exception]
+) -> None:
+    seen: list[httpx.Request] = []
+    client, raw = client_for(DppRepoClient, body, status, seen)
+    raw.auth = StaticBearer("caller-token")
+    try:
+        with pytest.raises(error) as caught:
+            client.read_dpp_by_id("d-1")
+        if isinstance(caught.value, DppApiClientError):
+            assert caught.value.http_status == status
+        else:
+            assert caught.value.status_code == status
+        assert seen[0].headers["authorization"] == "Bearer caller-token"
+    finally:
+        raw.close()
+
+
+def test_httpx_does_not_forward_bearer_auth_across_redirect_origins() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.host == "api.example":
+            return httpx.Response(302, headers={"Location": "https://other.example/steal"})
+        return httpx.Response(
+            200,
+            json=SUCCESS,
+            request=request,
+        )
+
+    raw = httpx.Client(
+        transport=httpx.MockTransport(handler),
+        auth=StaticBearer("caller-token"),
+        follow_redirects=True,
+    )
+    repo = DppRepoClient("https://api.example/root", client=raw)
+    try:
+        repo.read_dpp_by_id("d-1")
+        assert [str(request.url) for request in seen] == [
+            "https://api.example/root/v1/dpps/d-1",
+            "https://other.example/steal",
+        ]
+        assert seen[0].headers["authorization"] == "Bearer caller-token"
+        assert "authorization" not in seen[1].headers
+    finally:
+        raw.close()
 
 
 def test_request_mapping_failure_happens_before_transport() -> None:

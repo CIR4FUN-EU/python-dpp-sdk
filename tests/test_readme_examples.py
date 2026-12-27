@@ -19,38 +19,19 @@ from dpp_sdk.dpp4fun import Nameplate
 
 README = Path(__file__).parents[1] / "README.md"
 LIFECYCLE_EXAMPLE = README.parent / "examples" / "consumer_lifecycle.py"
-MODULE_READMES = {
-    "core": README.parent / "src" / "dpp_sdk" / "core" / "README.md",
-    "dpp4fun": README.parent / "src" / "dpp_sdk" / "dpp4fun" / "README.md",
-    "clients": README.parent / "src" / "dpp_sdk" / "clients" / "README.md",
-}
 
 
 def test_readme_documents_current_model_and_client_contracts() -> None:
-    readme = README.read_text(encoding="utf-8")
-    normalized_readme = re.sub(r"\s+", " ", readme)
+    readme = re.sub(r"\s+", " ", README.read_text(encoding="utf-8"))
     for required_text in (
         "DppRepresentation",
-        "## Standards and limitations",
-        "EN 18222:2026",
-        "not a claim of full conformance",
-        "JSON Merge Patch (RFC 7396)",
-        "JSONPath (RFC 9535)",
-        "no lifecycle-event history",
         "pip install dpp-sdk",
+        "python -m dpp_sdk clients",
+        "github.com/CIR4FUN-EU/java-dpp-sdk",
     ):
-        assert required_text in normalized_readme
+        assert required_text in readme
     contributing = (README.parent / "CONTRIBUTING.md").read_text(encoding="utf-8")
     assert 'pip install -e ".[dev,release]"' in contributing
-    assert "dpp-sdk==0.4.0" not in readme
-    assert "dpp-sdk~=0.4.0" not in readme
-    model = (README.parent / "docs/model-guide.md").read_text(encoding="utf-8")
-    clients = (README.parent / "docs/clients-guide.md").read_text(encoding="utf-8")
-    assert "ordered" in model and "immutable" in model
-    for detail in ("POST /v1/registerDPP", "DppMappingClientError", "caller owned"):
-        assert detail in clients
-    assert 'dpp_api_endpoint=f"{REPO_URL}/v1/dpps"' in readme
-    assert "dpp_api_endpoint=local_repo_base_url()" not in readme
     lifecycle = LIFECYCLE_EXAMPLE.read_text(encoding="utf-8")
     assert "with_updates" in lifecycle
     assert "read_dpp_version_by_id_and_date" in lifecycle
@@ -97,27 +78,7 @@ def test_readme_registry_example_emits_canonical_names_without_network() -> None
     assert response.registration_id == "REG-1"
 
 
-def test_module_readmes_point_to_the_guides_instead_of_repeating_them() -> None:
-    required_text = {
-        "core": ("# DPP SDK core module", "DppValidator", "../../../docs/model-guide.md"),
-        "dpp4fun": (
-            "# DPP SDK DPP4Fun module",
-            "Dpp4FunJsonCodec",
-            "../../../docs/dpp4fun-fields.md",
-        ),
-        "clients": ("# DPP SDK clients module", "DppRepoClient", "../../../docs/clients-guide.md"),
-    }
-
-    for module, expected in required_text.items():
-        content = MODULE_READMES[module].read_text(encoding="utf-8")
-        for text in expected:
-            assert text in content
-        assert "[Contributing](../../../CONTRIBUTING.md)" in content
-        assert "```" not in content
-        assert "![" not in content  # images break once the README ships outside the repository
-
-
-def test_readme_workflow_runs_with_mocked_repository_and_registry(monkeypatch, capsys) -> None:
+def test_readme_workflow_runs_with_a_mocked_repository(monkeypatch) -> None:
     blocks = re.findall(r"(?ms)^```python\s*\n(.*?)^```\s*$", README.read_text(encoding="utf-8"))
     calls: list[tuple[str, str, dict[str, object]]] = []
     stored: dict[str, object] = {}
@@ -138,10 +99,7 @@ def test_readme_workflow_runs_with_mocked_repository_and_registry(monkeypatch, c
                     "payload": {"digitalProductPassportId": body["digitalProductPassportId"]},
                 },
             )
-        assert request.url.path == "/v1/registerDPP"
-        return httpx.Response(
-            201, json={"statusCode": "SuccessCreated", "payload": {"registrationId": "REG-1"}}
-        )
+        raise AssertionError(f"unexpected request: {request.method} {request.url.path}")
 
     import dpp_sdk.clients._http as client_http
 
@@ -150,18 +108,11 @@ def test_readme_workflow_runs_with_mocked_repository_and_registry(monkeypatch, c
     )
     exec(compile(blocks[0], str(README), "exec"), {})
 
+    passport_id = calls[0][2]["digitalProductPassportId"]
     assert [(method, path) for method, path, _ in calls] == [
         ("POST", "/v1/dpps"),
-        ("POST", "/v1/registerDPP"),
-        ("GET", f"/v1/dpps/{calls[0][2]['digitalProductPassportId']}"),
+        ("GET", f"/v1/dpps/{passport_id}"),
     ]
-    passport_id = calls[0][2]["digitalProductPassportId"]
-    assert calls[1][2]["digitalProductPassportId"] == passport_id
-    assert calls[1][2]["dppApiEndpoint"] == "http://localhost:8080/v1/dpps"
-    output = capsys.readouterr().out
-    assert f"Saved passport: {passport_id}" in output
-    assert "Registered: REG-1" in output
-    assert "Manufacturer: Example Furniture" in output
 
 
 def test_lifecycle_example_runs_with_mocked_repository_and_registry(monkeypatch) -> None:

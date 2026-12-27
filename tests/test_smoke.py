@@ -49,6 +49,6 @@ def test_obsolete_compatibility_apis_are_absent() -> None:
 
 
 def test_subpackages_importable() -> None:
-    import dpp_sdk.clients  # noqa: F401
-    import dpp_sdk.core  # noqa: F401
+    import dpp_sdk.clients
+    import dpp_sdk.core
     import dpp_sdk.dpp4fun  # noqa: F401

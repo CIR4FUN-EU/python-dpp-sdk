@@ -15,7 +15,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 SDK_ROOT = Path(__file__).resolve().parents[1]
-DEMO_ROOT = SDK_ROOT / "examples" / "mock-services-demo"
 _SERVICE_ENVIRONMENT_KEYS = (
     "DPP_REPO_BASE_URL",
     "DPP_REGISTRY_BASE_URL",
@@ -33,7 +32,7 @@ class _RecordingServer(ThreadingHTTPServer):
 class _RecordingHandler(BaseHTTPRequestHandler):
     server: _RecordingServer
 
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+    def log_message(self, format: str, *args: object) -> None:
         return
 
     def _send_json(self, payload: Any, status: int = 200) -> None:
@@ -50,7 +49,7 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         self.server.records.append(item)
         return item
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         _, path = self._record()
         if path == "/health":
             self._send_json({"status": "UP"})
@@ -61,13 +60,13 @@ class _RecordingHandler(BaseHTTPRequestHandler):
         else:
             self._send_json({"statusCode": "Success", "payload": {}})
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         _, path = self._record()
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length)
         if path == "/v1/dpps":
             self.server.dpp = json.loads(raw)
-            self.server.dpp_id = self.server.dpp["dpp_header"]["digitalProductPassportId"]
+            self.server.dpp_id = self.server.dpp["digitalProductPassportId"]
             self._send_json(
                 {
                     "statusCode": "SuccessCreated",
@@ -83,12 +82,12 @@ class _RecordingHandler(BaseHTTPRequestHandler):
                 {"statusCode": "SuccessCreated", "payload": {"registrationId": "registration-1"}}
             )
 
-    def do_PATCH(self) -> None:  # noqa: N802
+    def do_PATCH(self) -> None:
         self._record()
         length = int(self.headers.get("Content-Length", "0"))
         self._send_json({"statusCode": "Success", "payload": json.loads(self.rfile.read(length))})
 
-    def do_DELETE(self) -> None:  # noqa: N802
+    def do_DELETE(self) -> None:
         self._record()
         self._send_json({"statusCode": "SuccessNoContent", "payload": None})
 
@@ -222,10 +221,10 @@ def test_live_marker_remains_discoverable_and_controlled_client_tests_need_no_se
     assert controlled_clients.returncode == 0, controlled_clients.stdout + controlled_clients.stderr
 
 
-def test_nested_demo_live_tests_remain_opt_in_without_services() -> None:
+def test_live_contract_tests_remain_opt_in_without_services() -> None:
     result = _pytest(
-        ["tests/test_mock_services_integration.py"],
-        cwd=DEMO_ROOT,
+        ["tests/integration"],
+        cwd=SDK_ROOT,
         env=_environment(),
     )
 

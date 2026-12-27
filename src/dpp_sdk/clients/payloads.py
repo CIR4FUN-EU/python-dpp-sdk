@@ -112,3 +112,15 @@ class RegisterDppResponse(_Payload):
     status_code: DppStatusCode | None = Field(default=None, alias="statusCode")
     message: list[DppApiMessage] | None = None
     registration_id: str | None = Field(default=None, alias="registrationId")
+
+
+class RegistryRecord(_Payload):
+    """One registry entry: which repository serves a DPP."""
+
+    registry_identifier: str | None = Field(default=None, alias="registryIdentifier")
+    dpp_identifier: str | None = Field(default=None, alias="dppIdentifier")
+    product_identifier: str | None = Field(default=None, alias="productIdentifier")
+    operator_identifier: str | None = Field(default=None, alias="operatorIdentifier")
+    repo_url: str | None = Field(default=None, alias="repoUrl")
+    registered_at: AwareDatetime | None = Field(default=None, alias="registeredAt")
+    last_updated_at: AwareDatetime | None = Field(default=None, alias="lastUpdatedAt")

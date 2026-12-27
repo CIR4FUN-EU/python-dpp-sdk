@@ -6,6 +6,90 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed (breaking for client consumers)
+
+- `DppRegistryClient.read_dpp_by_registry_id()` and `read_dpp_by_dpp_id()` return a typed
+  `RegistryRecord` or `None` when the registry answers HTTP 404, and `read_dpp_list()` returns
+  `list[str]`. All three returned `DppApiResponse` before. This follows the Java client's typed
+  registry lookups; the JSON is unchanged.
+
+### Removed
+
+- Removed the `dpp-sdk-mock-services-demo` example package. Its live contract scenarios are now
+  plain pytest under `tests/integration/`, covering the repository routes, the registry's
+  registration and typed lookups, and EN 18239 field-level authorization; the service definition
+  moved to `deploy/compose.yaml`. Replace `python -m dpp_mock_services_demo …` with
+  `python scripts/integration_test.py`, which starts the services from the images the Java SDK
+  publishes, runs the suites and stops them again. `examples/consumer_lifecycle.py` is unchanged.
+- Removed the `docs/` tree: the model guide, clients guide, extending guide, standards page, the
+  generated DPP4Fun field reference with its generator, the architecture diagrams with their render
+  script, and the three module READMEs. The passport model, the standards scope and the services
+  are documented in the [Java SDK](https://github.com/CIR4FUN-EU/java-dpp-sdk), which the README
+  now links to; `python -m dpp_sdk` answers what the generated reference answered. The source
+  distribution no longer ships a `docs/` directory.
+
+### Added
+
+- `python -m dpp_sdk` inspects the installed package, offline and with `--json` for tools and
+  agents: `clients` lists every client method with its route and result, `errors` the exception
+  classes and when each is raised, `aspects` the DPP4Fun aspects, and `fields <aspect>` the
+  keywords a typed builder accepts. A test asserts that the described client surface equals the
+  clients' actual public methods, so the two cannot drift.
+- `python scripts/integration_test.py` runs the live suites against the published Java SDK images,
+  `--secured` adds the authorization contract with a local identity provider, and `--all` runs
+  both. The secured run fetches the Java SDK's own deployment files rather than keeping copies
+  here, and `deploy/compose.yaml` tracks the `latest` published tag.
+- `RegistryRecord` in `dpp_sdk.clients`: one registry entry with `registry_identifier`,
+  `dpp_identifier`, `product_identifier`, `operator_identifier`, `repo_url`, `registered_at` and
+  `last_updated_at`.
+- `python scripts/verify.py` runs every check tier in one command (format, lint, strict types,
+  unit tests, secret scan) and is what CI runs; a test fails if CI gains a check that bypasses it.
+- `python scripts/probe.py guardrail-probes.json` proves each lint rule still rejects a real
+  violation in every file group, and that the per-directory exemptions lift only their own rules.
+- A gitleaks secret scan over the whole working tree, pinned to the same image as the Java SDK,
+  as a `verify.py` tier that skips without Docker locally and fails the build on CI.
+- `scripts/check_test_shrink.py` fails a pull request whose test files lose lines while no shipped
+  source changes, unless the body carries a `Test-Reduction:` explanation.
+- Warnings now fail the test suite (`filterwarnings = ["error"]`), and CI builds every branch
+  push rather than two named branches.
+- Ruff now also enforces `T20`, `RUF`, `S`, `ASYNC`, `C4`, `PTH` and a `TID251` ban on `requests`,
+  `aiohttp` and `urllib.request`, so the SDK keeps speaking HTTP only through `httpx`. The
+  development extra installs `build`, which the packaging tests need.
+
+### Changed
+
+- `DppRepoClient.read_public_disclosure()` now reads the allowlisted public disclosure anonymously
+  from `GET /v1/dpps/{dpp_id}` and returns the unwrapped envelope payload. The Java Repository
+  removed the `/demo/views/dpps/{dppId}` compatibility route.
+- In secured mode the anonymous canonical read answers with the allowlisted public projection
+  instead of `401`, and the live authorization tests assert that.
+- Continuous integration runs on pull requests into `main` only; a branch push builds nothing. A
+  pull request must be green on `test (3.11)`, `test (3.12)`,
+  `test-coverage-not-silently-reduced` and `integration`, the last of which runs the live contract
+  tiers against the published images, before it can merge.
+- Documentation calls the Java Repository's authenticated mode `secured`, following the Java SDK's
+  rename of the former `required` mode. The configuration value is `DPP_REPO_SECURITY_MODE=secured`.
+
+## [0.6.0] - 2026-12-07
+
+### Added
+
+- Added generic repository listing and lifecycle-event reads, explicit anonymous same-endpoint DPP reads, and metadata-only mock-registry list/lookups to the Java and Python clients.
+- Added `DppRepoClient.read_public_disclosure()` for the backend's non-standard, allowlisted public disclosure endpoint.
+
+### Changed
+
+- Public disclosure requests now omit configured bearer credentials; the existing allowlisted compatibility route remains available across demo-open and required modes.
+
+### Security
+
+- Repository and Registry clients reject credentials in base URLs. Configure authentication on a caller-owned `httpx.Client`.
+
+### Documentation
+
+- Documented the complete repository and registry client endpoint/options inventory and confirmed that the proposed internal HEAD route is absent from the current API.
+- The optional mock-services demo adds a `security` command for the matching local Java required-mode checkout.
+
 ## [0.5.0] - 2026-10-30
 
 ### Added
@@ -186,7 +270,8 @@ First public release of the Python port of the Mock DPP SDK.
 - `dpp_sdk.clients` — `httpx`-based HTTP clients for the DPP repository and registry APIs.
 - Packaging: PEP 621 `pyproject.toml`, `src/` layout, `py.typed` marker, sdist + wheel build.
 
-[Unreleased]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.5.0...main
+[Unreleased]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.6.0...main
+[0.6.0]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.2.1...v0.4.0
 [0.2.1]: https://github.com/CIR4FUN-EU/python-dpp-sdk/compare/v0.1.1...v0.2.1

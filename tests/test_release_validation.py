@@ -14,7 +14,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_CHECKS = ROOT / "scripts" / "release_checks.py"
 RELEASE_WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
-MOCK_SERVICES_WORKFLOW = ROOT / ".github" / "workflows" / "mock-services-demo.yml"
+INTEGRATION_WORKFLOW = ROOT / ".github" / "workflows" / "integration.yml"
+CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+VERIFY_SCRIPT = ROOT / "scripts" / "verify.py"
 
 
 def _release_checks():
@@ -50,8 +52,7 @@ def test_archive_member_policy_rejects_local_environment_and_internal_paths() ->
 
     allowed = (
         f"dpp_sdk-{_current_package_version()}/README.md",
-        f"dpp_sdk-{_current_package_version()}/docs/model-guide.md",
-        f"dpp_sdk-{_current_package_version()}/docs/clients-guide.md",
+        f"dpp_sdk-{_current_package_version()}/CHANGELOG.md",
         f"dpp_sdk-{_current_package_version()}/LICENSE",
         f"dpp_sdk-{_current_package_version()}/src/dpp_sdk/py.typed",
         f"dpp_sdk-{_current_package_version()}/tests/test_clients.py",
@@ -80,9 +81,9 @@ def test_root_sdist_excludes_local_environment_and_generated_output(tmp_path: Pa
             if checks.is_forbidden_archive_member(member.name)
         ]
     assert forbidden == []
-    root = f"dpp_sdk-{_current_package_version()}/docs/"
-    assert root + "model-guide.md" in names
-    assert root + "clients-guide.md" in names
+    root = f"dpp_sdk-{_current_package_version()}/"
+    assert root + "README.md" in names
+    assert root + "deploy/compose.yaml" in names
 
 
 def _build_sdist(checkout: Path, output: Path) -> Path:
@@ -113,6 +114,7 @@ def test_root_sdist_excludes_fake_environment_from_copied_checkout(tmp_path: Pat
                 ".venv",
                 "*-venv",
                 "__pycache__",
+                ".pytest-qa-*",
                 ".pytest_cache",
                 ".mypy_cache",
                 ".ruff_cache",
@@ -183,25 +185,19 @@ def test_package_version_cli_reports_the_current_package_version(
     assert capsys.readouterr().out.strip() == _current_package_version()
 
 
-def test_0_5_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
+def test_0_6_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     package_version = _current_package_version()
     package = (ROOT / "src" / "dpp_sdk" / "__init__.py").read_text(encoding="utf-8")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     root_readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    demo_pyproject = (ROOT / "examples" / "mock-services-demo" / "pyproject.toml").read_text(
-        encoding="utf-8"
-    )
-    demo_readme = (ROOT / "examples" / "mock-services-demo" / "README.md").read_text(
-        encoding="utf-8"
-    )
-    workflow = MOCK_SERVICES_WORKFLOW.read_text(encoding="utf-8")
+    compose = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
 
-    assert package_version == "0.5.0"
+    assert package_version == "0.6.0"
     assert f'__version__ = "{package_version}"' in package
-    assert "## [Unreleased]" in changelog
     assert "## [0.4.0]" in changelog
     assert "## [0.5.0]" in changelog
+    assert "## [0.6.0] - " in changelog
     assert "Breaking changes and migration" in changelog
     assert "DppRepoClient(base_url, codec, validate_dpp4fun)" in changelog
     assert "if not validation.is_valid" in changelog
@@ -212,16 +208,51 @@ def test_0_5_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     assert "PyPI currently lists" not in root_readme
     assert "unpublished" not in changelog.lower()
     assert "release candidate" not in changelog.lower()
-    assert f'dependencies = ["dpp-sdk=={package_version}", "httpx>=0.27"]' in demo_pyproject
-    assert "dpp-sdk==0.4.0" not in demo_readme
-    assert "manifest unknown" not in demo_readme.lower()
-    assert "remains unverified" not in demo_readme.lower()
-    assert f"dpp_sdk-{package_version}-py3-none-any.whl" in workflow
-    assert "default: 0.5.1" in workflow
-    assert "          - 0.5.1" in workflow
-    assert "env/0.5.1.env" in workflow
+    # The stack tracks the newest images the Java SDK publishes; integration runs pull them.
+    assert "dpp-repo-api:latest" in compose
+    assert "dpp-registry-api:latest" in compose
     assert 'Homepage = "https://github.com/CIR4FUN-EU/python-dpp-sdk"' in project
     assert 'Issues = "https://github.com/CIR4FUN-EU/python-dpp-sdk/issues"' in project
+
+
+def test_live_integration_runs_on_pull_requests_into_main() -> None:
+    """The live tiers are what notice that a newly published Java image broke this client."""
+    workflow = INTEGRATION_WORKFLOW.read_text(encoding="utf-8")
+
+    assert "  pull_request:\n    branches: [main]" in workflow
+    assert "workflow_dispatch:" in workflow
+    assert "python scripts/integration_test.py" in workflow
+    # A pull request passes no inputs, so the defaults have to cover both phases.
+    assert "inputs.tag || 'latest'" in workflow
+    assert "inputs.phase || 'all'" in workflow
+
+
+def test_ci_gates_on_the_single_verify_command() -> None:
+    """CI must run scripts/verify.py, not its own drifting subset of the checks."""
+    errors = _release_checks().validate_ci_workflow(CI_WORKFLOW.read_text(encoding="utf-8"))
+    assert errors == []
+
+
+def test_ci_workflow_validator_rejects_a_check_that_bypasses_verify() -> None:
+    bypassing = CI_WORKFLOW.read_text(encoding="utf-8") + "\n      - run: mypy\n"
+    errors = _release_checks().validate_ci_workflow(bypassing)
+    assert "check outside scripts/verify.py: mypy" in errors
+
+
+def test_verify_runs_every_documented_tier() -> None:
+    """The tiers CONTRIBUTING promises are the tiers the command runs."""
+    listing = subprocess.run(
+        [sys.executable, str(VERIFY_SCRIPT), "--list"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert listing.returncode == 0, listing.stderr
+    tiers = [line.split(":", 1)[0] for line in listing.stdout.splitlines()]
+    assert tiers == ["format", "lint", "types", "unit tests", "secret scan"]
+    assert "ruff format --check ." in listing.stdout
+    assert "gitleaks" in listing.stdout
 
 
 def test_release_workflow_requires_all_quality_gates_before_publish() -> None:

@@ -1,8 +1,0 @@
-flowchart TB
-  Facade["Dpp4Fun<br/>immutable facade"] -->|holds one| Core["Core DigitalProductPassport"]
-  Aspects["Typed aspects<br/>19 general + 6 Characteristics"] -->|read / edit| Facade
-  Aspects -->|map to| Elements["Core DataElements"]
-  Profile["Packaged semantic profile"] -->|defines fields| Aspects
-  Profile -->|supplies metadata| Codec["DPP4Fun JSON codec"]
-  Facade -->|checked by| Validation["Profile validation"]
-  Codec -->|uses| CoreCodec["Core FULL / COMPRESSED codec"]

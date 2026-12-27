@@ -1,10 +1,11 @@
 name: CI
 
+# Pull requests into main are the only gate. A branch push builds nothing, so a branch is
+# cheap to push often; everything has to be green on the pull request before it can merge.
 on:
-  push:
-    branches: [main, feat/final-java-parity-migration]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,11 +33,29 @@ jobs:
       - name: Install package + dev tools
         run: python -m pip install -e ".[dev,release]"
 
-      - name: Ruff (lint)
-        run: ruff check .
+      - name: Verify (format, lint, types, unit tests, secret scan)
+        run: python scripts/verify.py
 
-      - name: Mypy (strict type check)
-        run: mypy
+  test-coverage-not-silently-reduced:
+    # Skips on a manual dispatch, which has no base to compare against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Pytest
-        run: pytest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Collect the explanation from the pull request body
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s' "$PR_BODY" > pr-body.txt
+
+      - name: Tests may not lose lines unexplained
+        run: >-
+          python scripts/check_test_shrink.py
+          "origin/${{ github.event.pull_request.base.ref }}"
+          --explanation-file pr-body.txt

@@ -153,7 +153,7 @@ def test_surface_preserves_published_descriptive_string(variant_type) -> None:
 )
 @pytest.mark.parametrize("variant_type", [ChairCharacteristics, SofaCharacteristics])
 def test_surface_requires_descriptive_string_input(variant_type, value: object) -> None:
-    with pytest.raises(TypeError, match="characteristics.surface requires a string"):
+    with pytest.raises(TypeError, match=r"characteristics\.surface requires a string"):
         variant_type.create(surface=value)
 
 

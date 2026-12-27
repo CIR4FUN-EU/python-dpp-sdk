@@ -56,15 +56,15 @@ from .dpp4fun import (
     validate_dpp4fun,
 )
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
+    "DPP4FUN_PROFILE",
     "BillOfMaterials",
     "ChairCharacteristics",
     "CompressedElementExpansionResult",
     "CompressedExpansionResult",
     "CribCharacteristics",
-    "DPP4FUN_PROFILE",
     "DataElement",
     "DataElementCollection",
     "DataElementKind",

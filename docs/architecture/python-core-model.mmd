@@ -1,8 +1,0 @@
-flowchart TB
-  Passport["DigitalProductPassport"] -->|contains one| Header["DppHeader"]
-  Passport -->|contains ordered| Elements["DataElements"]
-  Elements --> Collection["Collection<br/>nested elements"]
-  Elements --> Single["Single value"]
-  Elements --> Multi["Multiple values<br/>nested elements"]
-  Elements --> Language["Multilanguage values"]
-  Elements --> Resource["Related resource"]

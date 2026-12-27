@@ -22,6 +22,7 @@ from .payloads import (
 )
 
 _DPPS = "/v1/dpps"
+_INTERNAL_DPPS = "/internal/dpps"
 
 
 class DppRepoClient:
@@ -71,11 +72,26 @@ class DppRepoClient:
         )
 
     def read_dpp_by_id(
-        self, dpp_id: str, representation: DppRepresentation | None = DppRepresentation.COMPRESSED
+        self,
+        dpp_id: str,
+        representation: DppRepresentation | None = DppRepresentation.COMPRESSED,
+        *,
+        include_authorization: bool = True,
     ) -> DppApiResponse:
         return self._send(
-            "GET", self._dpp_path(dpp_id) + _selected(representation).query_suffix, None
+            "GET",
+            self._dpp_path(dpp_id) + _selected(representation).query_suffix,
+            None,
+            include_authorization=include_authorization,
         )
+
+    def read_dpp_list(self) -> DppApiResponse:
+        """List active repository DPP IDs; secured mode applies the LIST grant."""
+        return self._send("GET", _INTERNAL_DPPS, None)
+
+    def read_dpp_events(self, dpp_id: str) -> DppApiResponse:
+        """Read lifecycle events; secured mode checks EVENTS_READ and DPP ownership."""
+        return self._send("GET", _INTERNAL_DPPS + "/" + _segment(dpp_id) + "/events", None)
 
     def read_dpp_by_product_id(
         self,
@@ -86,6 +102,15 @@ class DppRepoClient:
             "/v1/dppsByProductId/" + _segment(product_id) + _selected(representation).query_suffix
         )
         return self._send("GET", path, None)
+
+    def read_public_disclosure(self, dpp_id: str) -> dict[str, Any]:
+        """Read the allowlisted public disclosure anonymously via ``GET /v1/dpps/{dpp_id}``."""
+        disclosure = self._send(
+            "GET", self._dpp_path(dpp_id), None, include_authorization=False
+        ).payload
+        if not isinstance(disclosure, dict):
+            raise _mapping_error("payload")
+        return disclosure
 
     def read_dpp_version_by_id_and_date(
         self,
@@ -179,13 +204,21 @@ class DppRepoClient:
         _http.require_payload(response)
         return response
 
-    def _send(self, method: str, path: str, body: str | None) -> DppApiResponse:
+    def _send(
+        self,
+        method: str,
+        path: str,
+        body: str | None,
+        *,
+        include_authorization: bool = True,
+    ) -> DppApiResponse:
         return _http.request_api(
             self._client,
             method,
             _http.resolve(self._base_url, path),
             body,
             allow_no_content=True,
+            authenticate=include_authorization,
         )
 
     @staticmethod
