@@ -95,9 +95,11 @@ def validate_ci_workflow(workflow: str) -> list[str]:
         'python -m pip install -e ".[dev,release]"',
         "python scripts/verify.py",
         "python scripts/check_test_shrink.py",
-        "on:\n  push:\n",
+        "on:\n  pull_request:\n    branches: [main]\n",
     )
     errors = [marker for marker in required if marker not in workflow]
+    if "\n  push:\n" in workflow:
+        errors.append("CI must not build plain branch pushes")
     separate = ("ruff check", "ruff format", "mypy", "pytest")
     errors += [
         f"check outside scripts/verify.py: {marker}"
