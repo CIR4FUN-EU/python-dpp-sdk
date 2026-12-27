@@ -1,9 +1,12 @@
 name: Live integration
 
 # Starts the services from the images the Java SDK publishes and runs the live contract
-# tests against them. Manual, because it pulls container images and takes minutes; the
-# per-push CI workflow runs everything that needs no services.
+# tests against them. It runs on pull requests into main, where it is worth minutes to
+# learn that the published services and this client still agree, and by hand for any
+# other tag or phase. Ordinary branch pushes stay on the fast CI workflow.
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
@@ -28,6 +31,11 @@ jobs:
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # A pull request supplies no inputs, so fall back to the newest published images and
+    # both phases, which is what a merge into main needs to be sure of.
+    env:
+      IMAGE_TAG: ${{ inputs.tag || 'latest' }}
+      PHASE: ${{ inputs.phase || 'all' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,9 +49,9 @@ jobs:
 
       - name: Run the live contract tests
         run: |
-          case "${{ inputs.phase }}" in
+          case "$PHASE" in
             all) phase=--all ;;
             secured) phase=--secured ;;
             *) phase= ;;
           esac
-          python scripts/integration_test.py --tag "${{ inputs.tag }}" $phase
+          python scripts/integration_test.py --tag "$IMAGE_TAG" $phase

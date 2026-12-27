@@ -129,6 +129,10 @@ carry. It fetches the Java SDK's `deploy/compose.yaml`, realm export and secure 
 at `--java-ref` (default `main`) instead of keeping copies that would drift. The access policy
 ships inside the published image, and the demo credentials are the disposable ones from that realm.
 
+These tiers run automatically on a pull request into `main`, against the newest published
+images, and can be started by hand from the Actions tab for any other tag or phase. Branch pushes
+stay on the fast CI workflow, which runs everything that needs no services.
+
 Passing a live tier is evidence for the routes it exercises against that image, not a
 compatibility certification.
 

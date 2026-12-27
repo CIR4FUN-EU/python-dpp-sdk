@@ -215,6 +215,18 @@ def test_0_6_0_release_surface_keeps_exact_sdk_consumers_in_sync() -> None:
     assert 'Issues = "https://github.com/CIR4FUN-EU/python-dpp-sdk/issues"' in project
 
 
+def test_live_integration_runs_on_pull_requests_into_main() -> None:
+    """The live tiers are what notice that a newly published Java image broke this client."""
+    workflow = INTEGRATION_WORKFLOW.read_text(encoding="utf-8")
+
+    assert "  pull_request:\n    branches: [main]" in workflow
+    assert "workflow_dispatch:" in workflow
+    assert "python scripts/integration_test.py" in workflow
+    # A pull request passes no inputs, so the defaults have to cover both phases.
+    assert "inputs.tag || 'latest'" in workflow
+    assert "inputs.phase || 'all'" in workflow
+
+
 def test_ci_gates_on_the_single_verify_command() -> None:
     """CI must run scripts/verify.py, not its own drifting subset of the checks."""
     errors = _release_checks().validate_ci_workflow(CI_WORKFLOW.read_text(encoding="utf-8"))
