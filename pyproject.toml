@@ -45,7 +45,7 @@ release = [
 Homepage = "https://github.com/CIR4FUN-EU/python-dpp-sdk"
 Repository = "https://github.com/CIR4FUN-EU/python-dpp-sdk"
 Issues = "https://github.com/CIR4FUN-EU/python-dpp-sdk/issues"
-Documentation = "https://github.com/CIR4FUN-EU/python-dpp-sdk/tree/main/docs"
+Documentation = "https://github.com/CIR4FUN-EU/python-dpp-sdk#readme"
 Changelog = "https://github.com/CIR4FUN-EU/python-dpp-sdk/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
@@ -63,9 +63,7 @@ include = [
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
-    "docs/*.md",
-    "docs/architecture/*.mmd",
-    "docs/architecture/*.svg",
+    "deploy/compose.yaml",
     "LICENSE",
     "examples/consumer_lifecycle.py",
 ]
@@ -86,8 +84,6 @@ exclude = [
     "**/legacy-verification-report.json",
     "**/AGENTS.md",
     "**/.codex/**",
-    "docs/python-agent-drafts/**",
-    "docs/java-python-parity/**",
 ]
 
 [tool.ruff]
@@ -112,10 +108,15 @@ select = ["E", "F", "I", "UP", "B", "SIM", "N", "T20", "RUF", "S", "ASYNC", "C4"
 "tests/**" = ["S101", "S102", "S603"]
 # A runnable evidence script whose output is its printed JSON report.
 "tests/installed_wheel_integration.py" = ["S101", "S102", "S603", "T201"]
+# Transcribed worked examples: the constants keep the names a consumer would write.
+"tests/test_worked_examples.py" = ["S101", "N806"]
 # Runnable examples print, carry disposable demo secrets and drive Docker Compose.
 "examples/**" = ["S101", "S105", "S106", "S603", "S607", "T201"]
 # Maintenance CLIs print their findings.
 "scripts/**" = ["S101", "T201"]
+# The surface inspector is a CLI: printing is its whole job.
+"src/dpp_sdk/_cli.py" = ["T201"]
+"src/dpp_sdk/__main__.py" = ["T201"]
 # Vendored guardrail probe runner, kept byte-for-byte as upstream ships it.
 "scripts/probe.py" = ["E501", "E731", "S603", "B905"]
 

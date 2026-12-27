@@ -52,8 +52,7 @@ def test_archive_member_policy_rejects_local_environment_and_internal_paths() ->
 
     allowed = (
         f"dpp_sdk-{_current_package_version()}/README.md",
-        f"dpp_sdk-{_current_package_version()}/docs/model-guide.md",
-        f"dpp_sdk-{_current_package_version()}/docs/clients-guide.md",
+        f"dpp_sdk-{_current_package_version()}/CHANGELOG.md",
         f"dpp_sdk-{_current_package_version()}/LICENSE",
         f"dpp_sdk-{_current_package_version()}/src/dpp_sdk/py.typed",
         f"dpp_sdk-{_current_package_version()}/tests/test_clients.py",
@@ -82,9 +81,9 @@ def test_root_sdist_excludes_local_environment_and_generated_output(tmp_path: Pa
             if checks.is_forbidden_archive_member(member.name)
         ]
     assert forbidden == []
-    root = f"dpp_sdk-{_current_package_version()}/docs/"
-    assert root + "model-guide.md" in names
-    assert root + "clients-guide.md" in names
+    root = f"dpp_sdk-{_current_package_version()}/"
+    assert root + "README.md" in names
+    assert root + "deploy/compose.yaml" in names
 
 
 def _build_sdist(checkout: Path, output: Path) -> Path:

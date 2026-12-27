@@ -21,7 +21,7 @@ def _shrink_check() -> Any:
 
 def test_unexplained_loss_of_test_lines_is_rejected() -> None:
     check = _shrink_check()
-    numstat = "0\t40\ttests/test_clients.py\n2\t0\tdocs/clients-guide.md\n"
+    numstat = "0\t40\ttests/test_clients.py\n2\t0\tREADME.md\n"
 
     problem = check.verdict(numstat, explanation="")
 
@@ -42,7 +42,7 @@ def test_growing_or_unrelated_changes_are_not_flagged() -> None:
     check = _shrink_check()
 
     assert check.verdict("40\t0\ttests/test_clients.py\n", explanation="") == ""
-    assert check.verdict("0\t40\tdocs/clients-guide.md\n", explanation="") == ""
+    assert check.verdict("0\t40\tREADME.md\n", explanation="") == ""
     assert check.verdict("-\t-\ttests/fixtures/image.png\n", explanation="") == ""
 
 

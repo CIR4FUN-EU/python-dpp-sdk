@@ -108,46 +108,14 @@ images published by the Java SDK, so start it with `--pull always` when driving 
 
 - `README.md` is also the PyPI project page. Use absolute `https://` links there; PyPI cannot
   resolve relative links.
-- The README and guides contain no version numbers; a test enforces this.
-- The Python code blocks in `README.md`, `docs/model-guide.md`, and `docs/extending.md` are executed
-  by the documentation tests. Keep them runnable.
-- `docs/dpp4fun-fields.md` is generated. After changing the DPP4Fun semantic profile, regenerate it:
-
-  ```bash
-  python scripts/generate_dpp4fun_fields.py
-  ```
-
-  A test fails when the committed file is out of date.
-
-## Architecture diagrams
-
-Each maintained consumer diagram has an editable Mermaid source and a sibling SVG preview under
-`docs/architecture/`. The render script uses the pinned Mermaid CLI image
-`ghcr.io/mermaid-js/mermaid-cli/mermaid-cli:11.4.2` (digest
-`sha256:99c983b3ab4e14033f2880bc1b9de17e5090b4515dabd63fe9cf8c0ae6130956`). Docker must be able to
-pull that image before rendering.
-
-Run from the repository root:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/render_diagrams.ps1
-powershell -ExecutionPolicy Bypass -File scripts/render_diagrams.ps1 -VerifyOnly
-```
-
-```bash
-pwsh -ExecutionPolicy Bypass -File scripts/render_diagrams.ps1
-pwsh -ExecutionPolicy Bypass -File scripts/render_diagrams.ps1 -VerifyOnly
-```
-
-`-VerifyOnly` checks that each source has an SVG and does not render or modify assets. Review SVG
-diffs after rendering. The published diagram pairs are:
-
-| Diagram | Mermaid source | SVG preview |
-|---|---|---|
-| SDK overview | [python-sdk-overview.mmd](docs/architecture/python-sdk-overview.mmd) | [python-sdk-overview.svg](docs/architecture/python-sdk-overview.svg) |
-| Client request flow | [python-client-request-flow.mmd](docs/architecture/python-client-request-flow.mmd) | [python-client-request-flow.svg](docs/architecture/python-client-request-flow.svg) |
-| Core model | [python-core-model.mmd](docs/architecture/python-core-model.mmd) | [python-core-model.svg](docs/architecture/python-core-model.svg) |
-| DPP4Fun model | [python-dpp4fun-model.mmd](docs/architecture/python-dpp4fun-model.mmd) | [python-dpp4fun-model.svg](docs/architecture/python-dpp4fun-model.svg) |
+- The README contains no version numbers; a test enforces this.
+- Its Python block is executed by `tests/test_readme_examples.py`. Keep it runnable.
+- Keep the prose here small. The passport model, the standards and the services are documented in
+  the [Java SDK](https://github.com/CIR4FUN-EU/java-dpp-sdk); this repository documents only what
+  is Python-specific, and a test rejects the duplicates that used to live in the README.
+- After changing the DPP4Fun semantic profile, check `python -m dpp_sdk aspects` and
+  `python -m dpp_sdk fields <aspect>`: they read the bundled profile, so they answer for whatever
+  it currently contains. A test keeps `python -m dpp_sdk clients` in step with the client code.
 
 ## Live verification
 
