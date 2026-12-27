@@ -21,9 +21,20 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
   moved to `deploy/compose.yaml`. Replace `python -m dpp_mock_services_demo …` with
   `python scripts/integration_test.py`, which starts the services from the images the Java SDK
   publishes, runs the suites and stops them again. `examples/consumer_lifecycle.py` is unchanged.
+- Removed the `docs/` tree: the model guide, clients guide, extending guide, standards page, the
+  generated DPP4Fun field reference with its generator, the architecture diagrams with their render
+  script, and the three module READMEs. The passport model, the standards scope and the services
+  are documented in the [Java SDK](https://github.com/CIR4FUN-EU/java-dpp-sdk), which the README
+  now links to; `python -m dpp_sdk` answers what the generated reference answered. The source
+  distribution no longer ships a `docs/` directory.
 
 ### Added
 
+- `python -m dpp_sdk` inspects the installed package, offline and with `--json` for tools and
+  agents: `clients` lists every client method with its route and result, `errors` the exception
+  classes and when each is raised, `aspects` the DPP4Fun aspects, and `fields <aspect>` the
+  keywords a typed builder accepts. A test asserts that the described client surface equals the
+  clients' actual public methods, so the two cannot drift.
 - `python scripts/integration_test.py` runs the live suites against the published Java SDK images,
   `--secured` adds the authorization contract with a local identity provider, and `--all` runs
   both. The secured run fetches the Java SDK's own deployment files rather than keeping copies
@@ -52,6 +63,10 @@ All notable changes to `dpp-sdk` are documented here. The format is based on
   removed the `/demo/views/dpps/{dppId}` compatibility route.
 - In secured mode the anonymous canonical read answers with the allowlisted public projection
   instead of `401`, and the live authorization tests assert that.
+- Continuous integration runs on pull requests into `main` only; a branch push builds nothing. A
+  pull request must be green on `test (3.11)`, `test (3.12)`,
+  `test-coverage-not-silently-reduced` and `integration`, the last of which runs the live contract
+  tiers against the published images, before it can merge.
 - Documentation calls the Java Repository's authenticated mode `secured`, following the Java SDK's
   rename of the former `required` mode. The configuration value is `DPP_REPO_SECURITY_MODE=secured`.
 
