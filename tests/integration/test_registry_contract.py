@@ -17,8 +17,6 @@ from dpp_sdk.clients import (
 
 from .passports import DemoIdentity
 
-pytestmark = pytest.mark.integration
-
 
 @pytest.fixture
 def registration(identity: DemoIdentity, repository_base_url: str) -> RegisterDppRequest:

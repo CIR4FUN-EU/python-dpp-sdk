@@ -253,6 +253,7 @@ def test_verify_runs_every_documented_tier() -> None:
     tiers = [line.split(":", 1)[0] for line in listing.stdout.splitlines()]
     assert tiers == ["format", "lint", "types", "unit tests", "secret scan"]
     assert "ruff format --check ." in listing.stdout
+    assert "pytest -m not integration --fail-on-skip" in listing.stdout
     assert "gitleaks" in listing.stdout
 
 
