@@ -137,6 +137,7 @@ pythonpath = ["src"]
 addopts = "-ra"
 markers = [
     "integration: opt-in live conformance tests against externally supplied endpoints",
+    "secured: live tests that need a secured repository and an identity provider",
 ]
 # A deprecation warning today is a broken build on the next major version of a dependency.
 filterwarnings = ["error"]

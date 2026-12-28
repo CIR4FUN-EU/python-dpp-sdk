@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 from time import monotonic, sleep
 from uuid import uuid4
 
@@ -21,6 +22,14 @@ from dpp_sdk.clients import DppRegistryClient, DppRepoClient
 from .passports import DemoIdentity
 
 READINESS_TIMEOUT_SECONDS = float(os.environ.get("DPP_STARTUP_TIMEOUT_SECONDS", "120"))
+HERE = Path(__file__).parent
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Everything in this folder is live, so no test here can miss the opt-in gate."""
+    for item in items:
+        if item.path.is_relative_to(HERE):
+            item.add_marker(pytest.mark.integration)
 
 
 def _base_url(name: str, default: str) -> str:

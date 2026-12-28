@@ -92,13 +92,15 @@ built locally: the images come from `ghcr.io/cir4fun-eu`, and the secured run fe
 SDK's own deployment files rather than keeping a copy here.
 
 The tests themselves are plain pytest under `tests/integration`, gated on
-`--run-mock-services`:
+`--run-mock-services`. Everything in that folder is marked `integration`; the demo-open phase
+runs `-m "not secured"` and the secured phase `-m secured`, both with `--fail-on-skip`, so a green
+live run means every test of the phase ran and passed. A phase that selects nothing fails too:
 
 | File | Covers |
 | --- | --- |
 | `test_repository_contract.py` | Every supported repository route, including the rejections |
 | `test_registry_contract.py` | Registration, its rejections, and the typed metadata lookups |
-| `test_secured_access.py` | EN 18239 field-level authorization; skips without the demo secrets |
+| `test_secured_access.py` | EN 18239 field-level authorization (`secured`); fails without the demo secrets |
 | `passports.py` | The typed DPP4Fun passports those tests send |
 
 The service definition lives in [deploy/compose.yaml](deploy/compose.yaml) and tracks the `latest`

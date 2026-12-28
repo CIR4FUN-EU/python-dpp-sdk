@@ -61,6 +61,23 @@ def _run(command: Sequence[str], env: dict[str, str], cwd: Path = ROOT) -> int:
     return subprocess.run(list(command), cwd=cwd, env=env, check=False).returncode  # noqa: S603
 
 
+def _pytest(marker: str) -> tuple[str, ...]:
+    """One phase of the live suite: its marker selects it, and nothing in it may skip.
+
+    Pytest exits non-zero when the selection is empty, so a phase that runs nothing fails.
+    """
+    return (
+        sys.executable,
+        "-m",
+        "pytest",
+        str(INTEGRATION_TESTS),
+        "-m",
+        marker,
+        "--run-mock-services",
+        "--fail-on-skip",
+    )
+
+
 def _profile(repo_image: str, registry_image: str, repo_port: int, registry_port: int) -> str:
     return "\n".join(
         (
@@ -122,10 +139,7 @@ def _open_phase(args: argparse.Namespace, scratch: Path) -> tuple[str, list[str]
                 _run((*compose, "down"), env)
             return repo_image, ["demo-open stack did not start"]
 
-    if (
-        _run((sys.executable, "-m", "pytest", str(INTEGRATION_TESTS), "--run-mock-services"), env)
-        != 0
-    ):
+    if _run(_pytest("not secured"), env) != 0:
         failed.append("live contract tests")
 
     if not args.no_start and not args.keep:
@@ -191,19 +205,7 @@ def _secured_phase(args: argparse.Namespace, scratch: Path) -> tuple[str, list[s
             return args.tag, ["secured stack did not start"]
 
     failed: list[str] = []
-    if (
-        _run(
-            (
-                sys.executable,
-                "-m",
-                "pytest",
-                str(INTEGRATION_TESTS / "test_secured_access.py"),
-                "--run-mock-services",
-            ),
-            env,
-        )
-        != 0
-    ):
+    if _run(_pytest("secured"), env) != 0:
         failed.append("authorization contract")
 
     if not args.no_start and not args.keep:

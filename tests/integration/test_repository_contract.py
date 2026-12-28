@@ -26,8 +26,6 @@ from dpp_sdk.core import DppLifecycleEventRecord, DppLifecycleEventType
 
 from .passports import DemoIdentity, build_complete_passport
 
-pytestmark = pytest.mark.integration
-
 
 @pytest.fixture
 def wire(identity: DemoIdentity) -> dict[str, Any]:

@@ -2,8 +2,9 @@
 
 Folded from the demo's `security` journey. It needs a repository in ``secured`` mode and
 an identity provider; ``python scripts/integration_test.py --secured`` starts both from
-the Java SDK's own deployment files. Without the demo client secrets the module skips, so
-a plain ``--run-mock-services`` run against a demo-open stack stays green.
+the Java SDK's own deployment files. The ``secured`` marker keeps the module out of the
+demo-open phase; inside the secured phase missing secrets or a refusing identity provider
+fail the run, because a skipped authorization check proves nothing.
 
 The credentials are the disposable ones published in the Java SDK's demo realm; the stack
 is loopback-only and holds no real data.
@@ -30,7 +31,7 @@ from dpp_sdk.dpp4fun import Nameplate
 
 from .passports import DemoIdentity, build_complete_passport
 
-pytestmark = pytest.mark.integration
+pytestmark = pytest.mark.secured
 
 SEEDED_DPP_ID = os.environ.get("DPP_SECURITY_SEEDED_DPP_ID", "49192c87-20c8-4b6f-88de-48b56ca4c211")
 CLIENT_SECRETS = {
@@ -63,10 +64,10 @@ def token_endpoint() -> str:
 
 @pytest.fixture(scope="session")
 def tokens(token_endpoint: str) -> dict[str, str]:
-    """Client-credentials tokens for the three demo callers, or skip the module."""
+    """Client-credentials tokens for the three demo callers, or fail the secured phase."""
     missing = [name for name in CLIENT_SECRETS.values() if not os.environ.get(name, "").strip()]
     if missing:
-        pytest.skip(f"secured mode needs {', '.join(missing)}")
+        pytest.fail(f"secured mode needs {', '.join(missing)}")
 
     issued: dict[str, str] = {}
     with httpx.Client(timeout=15.0, follow_redirects=False) as client:
@@ -81,10 +82,10 @@ def tokens(token_endpoint: str) -> dict[str, str]:
                 headers={"Accept": "application/json"},
             )
             if response.status_code != 200:
-                pytest.skip(f"the identity provider rejected {client_id}")
+                pytest.fail(f"the identity provider rejected {client_id}")
             token = response.json().get("access_token")
             if not isinstance(token, str) or not token.strip():
-                pytest.skip(f"the identity provider issued no token for {client_id}")
+                pytest.fail(f"the identity provider issued no token for {client_id}")
             issued[client_id] = token
     return issued
 
@@ -127,10 +128,10 @@ def _status_of(call: Any) -> int:
 
 
 def test_anonymous_read_returns_only_the_public_projection(
-    caller: tuple[DppRepoClient, _Bearer], tokens: dict[str, str]
+    caller: tuple[DppRepoClient, _Bearer],
 ) -> None:
-    # Depends on `tokens` only to require a secured stack: a demo-open repository answers
-    # the same anonymous read with the whole passport, which is correct for that mode.
+    # Only meaningful against a secured stack, which the module marker guarantees: a
+    # demo-open repository answers the same read with the whole passport, correctly.
     repository, _ = caller
 
     disclosure = repository.read_public_disclosure(SEEDED_DPP_ID)
