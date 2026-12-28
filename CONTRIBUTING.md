@@ -28,9 +28,9 @@ python -m pytest
 
 ## Checks
 
-One command runs every tier, cheapest first: format, lint, strict types, unit tests, demo tests
-and a secret scan. Run it before you open a pull request. CI runs this same command on Python 3.11
-and 3.12 for every branch push, and a test fails if CI ever grows a check that bypasses it.
+One command runs every tier, cheapest first: format, lint, strict types, unit tests and a secret
+scan. Run it before you open a pull request. CI runs this same command on Python 3.11 and 3.12 for
+every pull request into main, and a test fails if CI ever grows a check that bypasses it.
 
 ```bash
 python scripts/verify.py
@@ -41,8 +41,9 @@ python scripts/verify.py
 prints `skipped: <tier> (<reason>)` locally and fails the build on CI. The secret scan needs
 Docker: it runs [gitleaks](https://github.com/gitleaks/gitleaks) over the whole working tree,
 untracked files included, pinned to the same image and `.gitleaks.toml` shape as the Java SDK. A
-genuine false positive gets a trailing `gitleaks:allow` comment on that line. Live mock-service
-runs stay outside this command; they are opt-in.
+genuine false positive gets a trailing `gitleaks:allow` comment on that line. The unit tier runs
+`pytest -m "not integration" --fail-on-skip`: the live tests are deselected rather than skipped,
+and any skip that remains fails the tier, so a green run means every unit test ran.
 
 Removing tests is fine when the code they covered went away or they moved: on a pull request,
 `scripts/check_test_shrink.py` asks for a `Test-Reduction: <what moved where>` line in the pull

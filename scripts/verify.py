@@ -11,8 +11,9 @@ fail locally, so a partial environment still reports the checks it could run. On
 (``CI=true``) a tier that cannot run fails the build instead: a green result that
 silently skipped a tier is a false green.
 
-Slow or environment-dependent suites stay out of this command: the tests under
-tests/integration/ skip unless --run-mock-services is passed. Run them with
+Slow or environment-dependent suites stay out of this command: the unit tier deselects
+everything marked ``integration`` (all of tests/integration/) and fails on any skip, so a
+green unit tier means every unit test ran. Run the live tests with
 ``python scripts/integration_test.py``, which starts the services they need.
 """
 
@@ -56,7 +57,7 @@ TIERS: tuple[Tier, ...] = (
     Tier("format", ("format", "--check", "."), module="ruff"),
     Tier("lint", ("check", "."), module="ruff"),
     Tier("types", (), module="mypy"),
-    Tier("unit tests", (), module="pytest"),
+    Tier("unit tests", ("-m", "not integration", "--fail-on-skip"), module="pytest"),
     Tier(
         "secret scan",
         (

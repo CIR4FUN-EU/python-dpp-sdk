@@ -243,7 +243,14 @@ def test_live_contract_tests_remain_opt_in_without_services() -> None:
 
 
 def test_every_live_test_is_marked_and_the_phases_split_it_cleanly() -> None:
-    """The open and secured phases select disjoint halves that together cover the folder."""
+    """The open and secured phases select disjoint halves that together cover the folder.
+
+    The unit tier deselects ``integration``, so a test marked that way outside the folder
+    would run in no tier at all.
+    """
+    anywhere = _pytest(
+        ["--collect-only", "-m", "integration", "tests"], cwd=SDK_ROOT, env=_environment()
+    )
     unmarked = _pytest(
         ["--collect-only", "-m", "not integration", LIVE_TESTS], cwd=SDK_ROOT, env=_environment()
     )
@@ -256,6 +263,9 @@ def test_every_live_test_is_marked_and_the_phases_split_it_cleanly() -> None:
 
     # Exit code 5 is pytest's "no tests collected", which also fails an empty live phase.
     assert unmarked.returncode == 5, unmarked.stdout + unmarked.stderr
+    collected = [line for line in anywhere.stdout.splitlines() if "::" in line]
+    assert collected, anywhere.stdout + anywhere.stderr
+    assert all(line.startswith(f"{LIVE_TESTS}/") for line in collected), collected
     assert open_phase.returncode == 0, open_phase.stdout + open_phase.stderr
     assert secured.returncode == 0, secured.stdout + secured.stderr
     assert "test_secured_access.py" not in open_phase.stdout

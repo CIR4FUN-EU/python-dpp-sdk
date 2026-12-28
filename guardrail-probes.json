@@ -1,7 +1,6 @@
 {
   "command": "python -m ruff check {file} --output-format concise",
   "limits": [
-    "The per-file exception for tests/installed_wheel_integration.py is not probed: the runner never overwrites an existing file, and that rule is keyed to that exact path.",
     "Ruff sees static imports. A dynamic importlib.import_module(\"requests\") is invisible to TID251; mypy and review are the backstop.",
     "Probes cover the rules added for the guardrail pass (TID251, T20, S101), not the pre-existing E/F/I/UP/B/SIM/N set.",
     "The secret-scan probes need Docker: without it the tier reports itself as skipped and the probe cannot prove anything."
